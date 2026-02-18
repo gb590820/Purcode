@@ -25,6 +25,8 @@ def saveAs():
     f = filedialog.asksaveasfile(mode='w', defaultextension='.txt')
     if f is None:
         return
+    
+    filename = f.name 
     t = text.get(0.0, END)
     try:
         f.write(t.rstrip())
@@ -46,6 +48,7 @@ root.geometry("400x400") # Sets initial size
 
 # Text Widget
 text = Text(root)
+root.title("EDT")
 text.pack(expand=True, fill='both') # Makes the text box fill the window
 
 # Menu Bar
