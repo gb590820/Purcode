@@ -97,6 +97,8 @@ def open_search_window():
             text_widget.tag_remove("highlight", "1.0", END)
         new_search_window.destroy()
         
+    new_search_window.protocol("WM_DELETE_WINDOW", close_search)
+        
     button_rechercher = ttk.Button(
         new_search_window, text="Rechercher", command=lambda: search_text(texte_entree.get())).pack(pady=5)
     button_fermer = ttk.Button(new_search_window, text="Fermer",
