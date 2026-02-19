@@ -77,6 +77,35 @@ def showAbout():
     messagebox.showinfo("About", "Mini Python Text Editor\n By team 3")
 
 
+def open_search_window():
+    new_search_window = Toplevel(root)
+    new_search_window.title("Search")
+    new_search_window.geometry("600x400")
+    new_search_window.resizable(False, False)
+
+    Label(new_search_window, text="Texte à rechercher: ").pack(pady=10)
+
+    texte_entree = Entry(new_search_window, width=50).pack(pady=5)
+
+    button_rechercher = ttk.Button(new_search_window, text="Rechercher").pack(pady=5)
+    button_fermer = ttk.Button(new_search_window, text="Fermer").pack(pady=5)
+
+
+def open_replace_window():
+    new_replace_window = Toplevel(root)
+    new_replace_window.title("Replace")
+    new_replace_window.geometry("600x400")
+    new_replace_window.resizable(False, False)
+
+    Label(new_replace_window, text="Texte à remplacer: ").pack(pady=10)
+    entree_utilisateur = Entry(new_replace_window, width=50).pack(pady=5)
+    Label(new_replace_window, text="Remplacé par: "). pack(pady=10)
+    entree_utilisateur = Entry(new_replace_window, width=50).pack(pady=5)
+
+    button_remplacer = ttk.Button(new_replace_window, text="Remplacer").pack(pady=5)
+    button_fermer = ttk.Button(new_replace_window, text="Fermer").pack(pady=5)
+
+
 def enable_drag_drop(text_widget):
     """Activer le glisser-déposer pour le texte sélectionné"""
     drag_data = {"dragging": False, "sel_start": None, "sel_end": None, "char_count": 0}
@@ -166,6 +195,8 @@ menubar.add_cascade(label="File", menu=filemenu)
 
 # ----- Menu édition -----
 editmenu = Menu(menubar, tearoff=0)
+editmenu.add_command(label="Search", command=open_search_window)
+editmenu.add_command(label="Replace", command=open_replace_window)
 #editmenu.add_command(label="Undo", command=text.edit_undo)
 
 menubar.add_cascade(label="Edit", menu=editmenu)
