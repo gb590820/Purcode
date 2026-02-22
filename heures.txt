@@ -4,4 +4,4 @@ Michel, Créer programme de base, 3
 Jules, Créer plusieurs onglets 2
 Michel, Glisser-déposer du texte, 4
 Mohamad, Rechercher/Remplacer, 1
-Amar, Menu de thème, 
+Amar, Menu de thème, 2
