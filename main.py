@@ -1,11 +1,15 @@
 from tkinter import *
 from tkinter import filedialog, messagebox, ttk
 from tkinter import TclError
+import os
+
 
 
 
 
 root = Tk()
+style = ttk.Style(root)
+root.tk_setPalette('White')
 root.geometry("600x400")
 root.title("Python Text Editor")
 
@@ -178,6 +182,18 @@ def enable_drag_drop(text_widget):
     text_widget.bind("<ButtonRelease-1>", on_mouse_release)
 
 
+def theme_switch(color):
+    root.tk_setPalette(color)
+
+def open_theme_window():
+    new_theme_window = Toplevel(root)
+    new_theme_window.title("background theme")
+    new_theme_window.geometry("600x400")
+    new_theme_window.resizable(False, False)
+
+    button_light_theme = ttk.Button(new_theme_window, text="Thème blanc", command= lambda: theme_switch('white')).pack(pady=5)
+    button_dark_theme = ttk.Button(new_theme_window, text="Thème sombre", command= lambda: theme_switch('black')).pack(pady=5)
+    
 # Menu simple
 menubar = Menu(root)
 
@@ -199,6 +215,7 @@ editmenu.add_command(label="Search", command=open_search_window)
 editmenu.add_command(label="Replace", command=open_replace_window)
 #editmenu.add_command(label="Undo", command=text.edit_undo)
 
+
 menubar.add_cascade(label="Edit", menu=editmenu)
 
 # ----- Menu Aide -----
@@ -208,7 +225,11 @@ helpmenu.add_command(label="About", command=showAbout)
 
 menubar.add_cascade(label="Help", menu=helpmenu)
 
+# ----- Menu personalisation -----
+persomenu = Menu(menubar, tearoff=0)
+persomenu.add_command(label="background theme", command=open_theme_window)
 
+menubar.add_cascade(label="Personalisation", menu=persomenu)
 
 root.config(menu=menubar)
 
