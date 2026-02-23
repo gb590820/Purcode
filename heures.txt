@@ -5,3 +5,4 @@ Jules, Créer plusieurs onglets 2
 Michel, Glisser-déposer du texte, 4
 Mohamad, Rechercher/Remplacer, 1
 Jules, Ajout du retour en arrière (ctrl+z) & raccourcis de base, 1h30
+Jules, Ajout coloration synaxique, 0h40

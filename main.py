@@ -4,6 +4,11 @@ from tkinter import TclError
 from os.path import basename
 
 
+from idlelib.colorizer import ColorDelegator, color_config # ColorDelegator : celui qui fait l'alanyse, color_config fait la coloration 
+from idlelib.percolator import Percolator #prend le texte en entrée pour l'envoyer à l'analyseur 
+
+
+
 
 
 root = Tk()
@@ -15,6 +20,7 @@ notebook.pack(expand=True, fill='both')
 
 text_widgets = [] # memoire qui stock la zone de texte pour chaque onglet
 filenames = []  # chaque onglet a son nom
+syntax_percolators = {}
 
 
 def get_current_tab():
@@ -34,6 +40,18 @@ def update_tab_title(index):
     notebook.tab(index, text=title)
 
 
+def enable_syntax_highlighting(text_widget):
+    """Active la coloration syntaxique IDLE sur un widget Text."""
+    if text_widget in syntax_percolators:
+        return # si deja analysé
+    
+    percolator = Percolator(text_widget)
+    colorizer = ColorDelegator()
+    color_config(text_widget) # créer la palette de couleur ex KEYWORD = cette couleur...
+    percolator.insertfilter(colorizer)
+    syntax_percolators[text_widget] = percolator
+
+
 def newTab():
     onglet = Frame(notebook)
     text = Text(onglet, undo=True, autoseparators=True, maxundo=-1)
@@ -42,6 +60,7 @@ def newTab():
     text_widgets.append(text)
     filenames.append(None)  # pas de nom au debut
     notebook.select(onglet)
+    enable_syntax_highlighting(text)
     enable_drag_drop(text)
 
 
@@ -279,7 +298,6 @@ editmenu.add_command(label="Cut", command=cut_action)
 editmenu.add_command(label="Copy", command=copy_action)
 editmenu.add_command(label="Paste", command=paste_action)
 editmenu.add_command(label="Select All", command=select_all_action)
-
 editmenu.add_separator()
 editmenu.add_command(label="Search", command=open_search_window)
 editmenu.add_command(label="Replace", command=open_replace_window)
@@ -307,6 +325,7 @@ root.bind("<Control-h>", lambda event: open_replace_window())
 root.bind("<Control-z>", lambda event: undo_action())
 root.bind("<Control-y>", lambda event: redo_action())
 root.bind("<Control-a>", lambda event: select_all_action())
+
 # Crée le premier onglet par défaut
 newTab()
 
