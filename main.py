@@ -3,13 +3,10 @@ from tkinter import filedialog, messagebox, ttk
 from tkinter import TclError
 import os
 
-
-
-
-
 root = Tk()
 style = ttk.Style(root)
-root.tk_setPalette('White')
+root.tk.call('source', 'Thèmes/Azure-ttk-theme-main/azure.tcl')
+root.tk.call('set_theme', 'light')
 root.geometry("600x400")
 root.title("Python Text Editor")
 
@@ -182,17 +179,16 @@ def enable_drag_drop(text_widget):
     text_widget.bind("<ButtonRelease-1>", on_mouse_release)
 
 
-def theme_switch(color):
-    root.tk_setPalette(color)
-
+def theme_switch(theme):
+    root.tk.call('set_theme', theme)
 def open_theme_window():
     new_theme_window = Toplevel(root)
     new_theme_window.title("background theme")
     new_theme_window.geometry("600x400")
     new_theme_window.resizable(False, False)
 
-    button_light_theme = ttk.Button(new_theme_window, text="Thème blanc", command= lambda: theme_switch('white')).pack(pady=5)
-    button_dark_theme = ttk.Button(new_theme_window, text="Thème sombre", command= lambda: theme_switch('black')).pack(pady=5)
+    button_light_theme = ttk.Button(new_theme_window, text="Thème blanc", command= lambda: theme_switch('light')).pack(pady=5)
+    button_dark_theme = ttk.Button(new_theme_window, text="Thème sombre", command= lambda: theme_switch('dark')).pack(pady=5)
     
 # Menu simple
 menubar = Menu(root)
