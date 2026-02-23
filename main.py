@@ -1,6 +1,7 @@
 from tkinter import *
 from tkinter import filedialog, messagebox, ttk
 from tkinter import TclError
+from os.path import basename
 
 
 
@@ -16,9 +17,26 @@ text_widgets = [] # memoire qui stock la zone de texte pour chaque onglet
 filenames = []  # chaque onglet a son nom
 
 
+def get_current_tab():
+    if not notebook.tabs():
+        return None, None
+    current_index = notebook.index(notebook.select())
+    return current_index, text_widgets[current_index]
+
+
+def update_tab_title(index):
+    if index is None:
+        return
+    if filenames[index]:
+        title = basename(filenames[index])
+    else:
+        title = f"Sans Nom {index+1}"
+    notebook.tab(index, text=title)
+
+
 def newTab():
     onglet = Frame(notebook)
-    text = Text(onglet)
+    text = Text(onglet, undo=True, autoseparators=True, maxundo=-1)
     text.pack(expand=True, fill='both')
     notebook.add(onglet, text=f"Sans Nom {len(text_widgets)+1}")
     text_widgets.append(text)
@@ -28,49 +46,60 @@ def newTab():
 
 
 def newFile():
-    current_index = notebook.index(notebook.select())
-    current_text = text_widgets[current_index]
+    current_index, current_text = get_current_tab()
+    if current_text is None:
+        return
     filenames[current_index] = None
     current_text.delete("1.0", END)
+    update_tab_title(current_index)
 
 def saveFile():
-    current_index = notebook.index(notebook.select())
-    current_text = text_widgets[current_index]
+    current_index, current_text = get_current_tab()
+    if current_text is None:
+        return
     if filenames[current_index] is None:
         saveAs()
     else:
         try:
             t = current_text.get("1.0", END)
-            with open(filenames[current_index], 'w') as f:
+            with open(filenames[current_index], 'w', encoding='utf-8') as f:
                 f.write(t)
+            update_tab_title(current_index)
         except Exception as e:
             messagebox.showerror("Error", f"Could not save file: {e}")
 
 def saveAs():
-    current_index = notebook.index(notebook.select())
-    current_text = text_widgets[current_index]
-    f = filedialog.asksaveasfile(mode='w', defaultextension='.txt')
-    if f is None:
+    current_index, current_text = get_current_tab()
+    if current_text is None:
         return
-    t = current_text.get("1.0", END)
+    path = filedialog.asksaveasfilename(defaultextension='.py')
+    if not path:
+        return
     try:
-        f.write(t.rstrip())
-        filenames[current_index] = f.name  # mémorise le nom pour cet onglet
-        f.close()
-    except:
-        messagebox.showerror(title="Oops", message="Unable to save file")
+        t = current_text.get("1.0", END)
+        with open(path, 'w', encoding='utf-8') as f:
+            f.write(t)
+        filenames[current_index] = path  # mémorise le nom pour cet onglet
+        update_tab_title(current_index)
+    except Exception as e:
+        messagebox.showerror(title="Oops", message=f"Unable to save file: {e}")
 
 def openFile():
-    current_index = notebook.index(notebook.select())
-    current_text = text_widgets[current_index]
-    f = filedialog.askopenfile(mode='r')
-    if f is None:
+    current_index, current_text = get_current_tab()
+    if current_text is None:
         return
-    t = f.read()
-    current_text.delete("1.0", END)
-    current_text.insert("1.0", t)
-    filenames[current_index] = f.name  # mémorise le nom du fichier pour cet onglet
-    f.close()
+    path = filedialog.askopenfilename()
+    if not path:
+        return
+    try:
+        with open(path, 'r', encoding='utf-8') as f:
+            t = f.read()
+        current_text.delete("1.0", END)
+        current_text.insert("1.0", t)
+        filenames[current_index] = path  # mémorise le nom du fichier pour cet onglet
+        update_tab_title(current_index)
+    except Exception as e:
+        messagebox.showerror("Error", f"Could not open file: {e}")
 
 
 def showAbout():
@@ -104,6 +133,54 @@ def open_replace_window():
 
     button_remplacer = ttk.Button(new_replace_window, text="Remplacer").pack(pady=5)
     button_fermer = ttk.Button(new_replace_window, text="Fermer").pack(pady=5)
+
+
+def undo_action():
+    _, current_text = get_current_tab()
+    if current_text is None:
+        return
+    try:
+        current_text.edit_undo()
+    except TclError:
+        pass
+
+
+def redo_action():
+    _, current_text = get_current_tab()
+    if current_text is None:
+        return
+    try:
+        current_text.edit_redo()
+    except TclError:
+        pass
+
+
+def cut_action():
+    _, current_text = get_current_tab()
+    if current_text is not None:
+        current_text.event_generate("<<Cut>>")
+
+
+def copy_action():
+    _, current_text = get_current_tab()
+    if current_text is not None:
+        current_text.event_generate("<<Copy>>")
+
+
+def paste_action():
+    _, current_text = get_current_tab()
+    if current_text is not None:
+        current_text.event_generate("<<Paste>>")
+
+
+def select_all_action():
+    _, current_text = get_current_tab()
+    if current_text is None:
+        return "break"
+    current_text.tag_add("sel", "1.0", "end-1c")
+    current_text.mark_set("insert", "1.0")
+    current_text.see("insert")
+    return "break"
 
 
 def enable_drag_drop(text_widget):
@@ -195,6 +272,15 @@ menubar.add_cascade(label="File", menu=filemenu)
 
 # ----- Menu édition -----
 editmenu = Menu(menubar, tearoff=0)
+editmenu.add_command(label="Undo", command=undo_action)
+editmenu.add_command(label="Redo", command=redo_action)
+editmenu.add_separator()
+editmenu.add_command(label="Cut", command=cut_action)
+editmenu.add_command(label="Copy", command=copy_action)
+editmenu.add_command(label="Paste", command=paste_action)
+editmenu.add_command(label="Select All", command=select_all_action)
+
+editmenu.add_separator()
 editmenu.add_command(label="Search", command=open_search_window)
 editmenu.add_command(label="Replace", command=open_replace_window)
 #editmenu.add_command(label="Undo", command=text.edit_undo)
@@ -212,6 +298,15 @@ menubar.add_cascade(label="Help", menu=helpmenu)
 
 root.config(menu=menubar)
 
+#Gestion des raccourcis claviers
+
+root.bind("<Control-s>", lambda event: saveFile())
+root.bind("<Control-o>", lambda event: openFile())
+root.bind("<Control-f>", lambda event: open_search_window())
+root.bind("<Control-h>", lambda event: open_replace_window())
+root.bind("<Control-z>", lambda event: undo_action())
+root.bind("<Control-y>", lambda event: redo_action())
+root.bind("<Control-a>", lambda event: select_all_action())
 # Crée le premier onglet par défaut
 newTab()
 
