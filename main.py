@@ -4,8 +4,8 @@ from tkinter import TclError
 from os.path import basename
 
 
-from idlelib.colorizer import ColorDelegator, color_config # ColorDelegator : celui qui fait l'alanyse, color_config fait la coloration 
-from idlelib.percolator import Percolator #prend le texte en entrée pour l'envoyer à l'analyseur 
+from idlelib.colorizer import ColorDelegator
+from idlelib.percolator import Percolator
 
 
 
@@ -20,6 +20,7 @@ notebook.pack(expand=True, fill='both')
 
 text_widgets = [] # memoire qui stock la zone de texte pour chaque onglet
 filenames = []  # chaque onglet a son nom
+# Garde en mémoire les Percolator déjà branchés (1 par widget Text)
 syntax_percolators = {}
 
 
@@ -43,12 +44,20 @@ def update_tab_title(index):
 def enable_syntax_highlighting(text_widget):
     """Active la coloration syntaxique IDLE sur un widget Text."""
     if text_widget in syntax_percolators:
-        return # si deja analysé
+        return  # Déjà activé pour ce Text, on évite un double branchement
     
+    # 1) Percolator intercepte les insert/delete du widget Text.
     percolator = Percolator(text_widget)
+
+    # 2) ColorDelegator analyse le texte Python (keyword, string, comment, ...).
     colorizer = ColorDelegator()
-    color_config(text_widget) # créer la palette de couleur ex KEYWORD = cette couleur...
-    percolator.insertfilter(colorizer)
+    # ColorDelegator marque une zone modifiée (tag TODO), puis recolore cette zone et son contexte syntaxique.
+
+    # 3) Branche le colorizer dans la chaîne d'interception.
+    #    quand on tape du texte (Text.insert) -> interception 
+    percolator.insertfilter(colorizer) # colorizer deviens un filtre
+
+    # 4) On mémorise le percolator pour cet onglet.
     syntax_percolators[text_widget] = percolator
 
 
@@ -56,11 +65,17 @@ def newTab():
     onglet = Frame(notebook)
     text = Text(onglet, undo=True, autoseparators=True, maxundo=-1)
     text.pack(expand=True, fill='both')
-    notebook.add(onglet, text=f"Sans Nom {len(text_widgets)+1}")
+    notebook.add(onglet)
     text_widgets.append(text)
     filenames.append(None)  # pas de nom au debut
+    update_tab_title(len(text_widgets)-1) # va lui mettre le nom en fonction de cette fonction
     notebook.select(onglet)
+
+    # Active la coloration dès la création de l'onglet.
+    # Donc pas besoin de boucle: chaque frappe sera interceptée automatiquement.
     enable_syntax_highlighting(text)
+
+    # Active le glisser-déposer de sélection dans cet onglet.
     enable_drag_drop(text)
 
 
@@ -71,6 +86,44 @@ def newFile():
     filenames[current_index] = None
     current_text.delete("1.0", END)
     update_tab_title(current_index)
+
+
+def close_current_tab(tab_index=None):
+    if tab_index is None:
+        current_index, current_text = get_current_tab()  # recup position et le widget de texte
+    else:
+        current_index = tab_index
+        if current_index < 0 or current_index >= len(text_widgets):
+            return
+        current_text = text_widgets[current_index]
+
+    if current_text is None:
+        return
+
+    percolator = syntax_percolators.pop(current_text, None) # on enleve le texte du dico si existe pas none
+    if percolator is not None:
+        percolator.close()
+
+    notebook.forget(current_index) # retire de l'UI
+    text_widgets.pop(current_index) # supp de notre liste 
+    filenames.pop(current_index) # supp le nom
+
+    if not text_widgets:
+        newTab() # si plus d'onglet on en ouvre un nouveau ( peu etre juste quitetr le logitiel)
+        return
+
+    for index in range(current_index, len(text_widgets)): # on parcours de l'onglet fermé à la fin
+        update_tab_title(index)
+
+
+def close_tab_middle_click(event):
+    """Ferme l'onglet cliqué avec la molette."""
+    try:
+        tab_index = notebook.index(f"@{event.x},{event.y}") #  @ = coordonnées f-string Python : insérer des variables dans une chaîne.
+    except TclError:
+        return
+    close_current_tab(tab_index)
+    return "break"
 
 def saveFile():
     current_index, current_text = get_current_tab()
@@ -274,57 +327,100 @@ def enable_drag_drop(text_widget):
     text_widget.bind("<ButtonRelease-1>", on_mouse_release)
 
 
-# Menu simple
+
+def not_implemented(feature_name):
+    messagebox.showinfo("Info", f"{feature_name} : bientôt disponible")
+
+
 menubar = Menu(root)
 
-# ----- Menu Fichier -----
+# ----- File -----
 filemenu = Menu(menubar, tearoff=0)
-filemenu.add_command(label="New Tab", command=newTab)
-filemenu.add_command(label="New", command=newFile)
-filemenu.add_command(label="Open", command=openFile)
-filemenu.add_command(label="Save", command=saveFile)
-filemenu.add_command(label="Save As", command=saveAs)
+filemenu.add_command(label="New Tab", command=newTab, accelerator="Ctrl+T")
+filemenu.add_command(label="New File", command=newFile, accelerator="Ctrl+N")
+filemenu.add_command(label="Open...", command=openFile, accelerator="Ctrl+O")
+#filemenu.add_command(label="Open Module...", command=lambda: not_implemented("Open Module"))
+filemenu.add_command(label="Module Browser", command=lambda: not_implemented("Module Browser"))
+#filemenu.add_command(label="Path Browser", command=lambda: not_implemented("Path Browser"))
 filemenu.add_separator()
-filemenu.add_command(label="Quit", command=root.quit)
+filemenu.add_command(label="Save", command=saveFile, accelerator="Ctrl+S")
+filemenu.add_command(label="Save As...", command=saveAs, accelerator="Ctrl+Shift+S")
+filemenu.add_separator()
+filemenu.add_command(label="Close Window", command=close_current_tab, accelerator="Ctrl+W")
+filemenu.add_command(label="Exit", command=root.quit, accelerator="Ctrl+Q")
 menubar.add_cascade(label="File", menu=filemenu)
 
-
-# ----- Menu édition -----
+# ----- Edit -----
 editmenu = Menu(menubar, tearoff=0)
-editmenu.add_command(label="Undo", command=undo_action)
-editmenu.add_command(label="Redo", command=redo_action)
+editmenu.add_command(label="Undo", command=undo_action, accelerator="Ctrl+Z")
+editmenu.add_command(label="Redo", command=redo_action, accelerator="Ctrl+Y")
 editmenu.add_separator()
-editmenu.add_command(label="Cut", command=cut_action)
-editmenu.add_command(label="Copy", command=copy_action)
-editmenu.add_command(label="Paste", command=paste_action)
-editmenu.add_command(label="Select All", command=select_all_action)
+editmenu.add_command(label="Select All", command=select_all_action, accelerator="Ctrl+A")
+editmenu.add_command(label="Cut", command=cut_action, accelerator="Ctrl+X")
+editmenu.add_command(label="Copy", command=copy_action, accelerator="Ctrl+C")
+editmenu.add_command(label="Paste", command=paste_action, accelerator="Ctrl+V")
 editmenu.add_separator()
-editmenu.add_command(label="Search", command=open_search_window)
-editmenu.add_command(label="Replace", command=open_replace_window)
-#editmenu.add_command(label="Undo", command=text.edit_undo)
-
+editmenu.add_command(label="Find...", command=open_search_window, accelerator="Ctrl+F")
+editmenu.add_command(label="Replace...", command=open_replace_window, accelerator="Ctrl+H")
+editmenu.add_command(label="Go to Line", command=lambda: not_implemented("Go to Line"))
+#editmenu.add_command(label="Show Completions", command=lambda: not_implemented("Show Completions"))
+#editmenu.add_command(label="Show Call Tip", command=lambda: not_implemented("Show Call Tip"))
 menubar.add_cascade(label="Edit", menu=editmenu)
 
-# ----- Menu Aide -----
+# ----- Format -----
+formatmenu = Menu(menubar, tearoff=0)
+formatmenu.add_command(label="Format Paragraph", command=lambda: not_implemented("Format Paragraph"))
+formatmenu.add_command(label="Indent Region", command=lambda: not_implemented("Indent Region"))
+formatmenu.add_command(label="Dedent Region", command=lambda: not_implemented("Dedent Region"))
+formatmenu.add_command(label="Comment Out Region", command=lambda: not_implemented("Comment Out Region"))
+formatmenu.add_command(label="Uncomment Region", command=lambda: not_implemented("Uncomment Region"))
+menubar.add_cascade(label="Format", menu=formatmenu)
+
+# ----- Run -----
+runmenu = Menu(menubar, tearoff=0)
+runmenu.add_command(label="Run Module", command=lambda: not_implemented("Run Module"))
+#runmenu.add_command(label="Check Module", command=lambda: not_implemented("Check Module"))
+#runmenu.add_command(label="Python Shell", command=lambda: not_implemented("Python Shell"))
+menubar.add_cascade(label="Run", menu=runmenu)
+
+# ----- Options -----
+optionsmenu = Menu(menubar, tearoff=0)
+optionsmenu.add_command(label="Configure editeur", command=lambda: not_implemented("Configure editeur"))
+optionsmenu.add_command(label="Show Line Numbers", command=lambda: not_implemented("Show Line Numbers"))
+menubar.add_cascade(label="Options", menu=optionsmenu)
+
+# ----- Window -----
+windowmenu = Menu(menubar, tearoff=0)
+windowmenu.add_command(label="No window actions yet", state="disabled")
+menubar.add_cascade(label="Window", menu=windowmenu)
+
+# ----- Help -----
 helpmenu = Menu(menubar, tearoff=0)
 helpmenu.add_command(label="About", command=showAbout)
-# ajouter pour aller chercher Update, report un beug....
-
+helpmenu.add_command(label="Python Docs", command=lambda: not_implemented("Python Docs"))
 menubar.add_cascade(label="Help", menu=helpmenu)
 
 
 
 root.config(menu=menubar)
 
+
+notebook.bind("<Button-2>", close_tab_middle_click) # boutton 2 c'est le clique molette 
+
 #Gestion des raccourcis claviers
 
+root.bind("<Control-t>", lambda event: newTab())
+root.bind("<Control-n>", lambda event: newFile())
 root.bind("<Control-s>", lambda event: saveFile())
+root.bind("<Control-S>", lambda event: saveAs())
 root.bind("<Control-o>", lambda event: openFile())
 root.bind("<Control-f>", lambda event: open_search_window())
 root.bind("<Control-h>", lambda event: open_replace_window())
 root.bind("<Control-z>", lambda event: undo_action())
 root.bind("<Control-y>", lambda event: redo_action())
 root.bind("<Control-a>", lambda event: select_all_action())
+root.bind("<Control-w>", lambda event: close_current_tab())
+root.bind("<Control-q>", lambda event: root.quit())
 
 # Crée le premier onglet par défaut
 newTab()
