@@ -257,71 +257,65 @@ def select_all_action():
 
 def enable_drag_drop(text_widget):
     """Activer le glisser-déposer pour le texte sélectionné"""
-    drag_data = {"dragging": False, "sel_start": None, "sel_end": None, "char_count": 0}
-    
+    # on mémorise l'état de départ et la sélection
+    drag_data = {"dragging": False, "sel_start": None, "sel_end": None}
+
     def on_mouse_down(event):
-        # Vérifier s'il y a du texte sélectionné
+        # si on clique à l'intérieur d'une sélection existante, on commence un glisser
         try:
             sel_start = text_widget.index("sel.first")
             sel_end = text_widget.index("sel.last")
-            # Obtenir la position du curseur
             cursor_index = text_widget.index(f"@{event.x},{event.y}")
-            # Vérifier si le clic est dans la sélection
             if text_widget.compare(cursor_index, ">=", sel_start) and text_widget.compare(cursor_index, "<=", sel_end):
                 drag_data["dragging"] = True
                 drag_data["sel_start"] = sel_start
                 drag_data["sel_end"] = sel_end
-                # Stocker le nombre de caractères du texte sélectionné
-                selected_text = text_widget.get(sel_start, sel_end)
-                drag_data["char_count"] = len(selected_text)
         except TclError:
-            # Aucune sélection
             drag_data["dragging"] = False
-    
+
     def on_mouse_move(event):
         if drag_data["dragging"]:
-            # Empêcher l'extension de la sélection de texte par défaut
+            # empêcher la sélection par défaut pendant le déplacement
             return "break"
-    
+
     def on_mouse_release(event):
-        if drag_data["dragging"]:
-            try:
-                sel_start = drag_data["sel_start"]
-                sel_end = drag_data["sel_end"]
-                char_count = drag_data["char_count"]
-                
-                # Essayer d'obtenir la position de dépôt
-                try:
-                    drop_index = text_widget.index(f"@{event.x},{event.y}")
-                except TclError:
-                    drop_index = text_widget.index(END)
-                
-                # Déplacer seulement si la position de dépôt est différente de la sélection
-                if not (text_widget.compare(drop_index, ">=", sel_start) and text_widget.compare(drop_index, "<=", sel_end)):
-                    # Obtenir le texte sélectionné
-                    selected_text = text_widget.get(sel_start, sel_end)
-                    
-                    # Déterminer si le dépôt est après la sélection (ajustement nécessaire)
-                    is_after = text_widget.compare(drop_index, ">", sel_end)
-                    
-                    # Supprimer le texte sélectionné
-                    text_widget.delete(sel_start, sel_end)
-                    
-                    # Ajuster l'index de dépôt s'il était après le texte supprimé
-                    if is_after:
-                        drop_index = text_widget.index(f"{drop_index}-{char_count}c")
-                    
-                    # Insérer à la nouvelle position
-                    text_widget.insert(drop_index, selected_text)
-                    
-                    # Sélectionner le texte déplacé
-                    text_widget.tag_add("sel", drop_index, f"{drop_index}+{char_count}c")
-            except TclError:
-                pass
-            finally:
-                drag_data["dragging"] = False
+        if not drag_data["dragging"]:
+            return
+
+        sel_start = drag_data["sel_start"]
+        sel_end = drag_data["sel_end"]
+
+        # position où l'utilisateur relâche le bouton
+        try:
+            drop_index = text_widget.index(f"@{event.x},{event.y}")
+        except TclError:
+            drop_index = text_widget.index(END)
+
+        # on ne fait rien si on relâche à l'intérieur de la sélection d'origine
+        if text_widget.compare(drop_index, ">=", sel_start) and text_widget.compare(drop_index, "<=", sel_end):
+            drag_data["dragging"] = False
+            return "break"
+
+        # on utilise une marque pour que l'index suive les modifications
+        text_widget.mark_set("._drop_mark", drop_index)
+        text_widget.mark_gravity("._drop_mark", LEFT)
+
+        # récupérer le texte avant suppression
+        selected_text = text_widget.get(sel_start, sel_end)
+        # supprimer la sélection
+        text_widget.delete(sel_start, sel_end)
+
+        # récupérer l'index ajusté par la marque
+        drop_index = text_widget.index("._drop_mark")
+        text_widget.mark_unset("._drop_mark")
+
+        # insérer et selectionner le texte déplacé
+        text_widget.insert(drop_index, selected_text)
+        text_widget.tag_add("sel", drop_index, f"{drop_index}+{len(selected_text)}c")
+
+        drag_data["dragging"] = False
         return "break"
-    
+
     text_widget.bind("<Button-1>", on_mouse_down)
     text_widget.bind("<B1-Motion>", on_mouse_move)
     text_widget.bind("<ButtonRelease-1>", on_mouse_release)
