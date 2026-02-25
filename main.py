@@ -1,10 +1,8 @@
 from tkinter import *
 from tkinter import filedialog, messagebox, ttk
 from tkinter import TclError
-import os
 
 root = Tk()
-style = ttk.Style(root)
 root.tk.call('source', 'Thèmes/Azure-ttk-theme-main/azure.tcl')
 root.tk.call('set_theme', 'light')
 root.geometry("600x400")
@@ -12,6 +10,7 @@ root.title("Python Text Editor")
 
 notebook = ttk.Notebook(root) #un widget Notebook, un conteneur capable de gérer des onglets
 notebook.pack(expand=True, fill='both')
+
 
 text_widgets = [] # memoire qui stock la zone de texte pour chaque onglet
 filenames = []  # chaque onglet a son nom
@@ -178,17 +177,31 @@ def enable_drag_drop(text_widget):
     text_widget.bind("<B1-Motion>", on_mouse_move)
     text_widget.bind("<ButtonRelease-1>", on_mouse_release)
 
-
 def theme_switch(theme):
     root.tk.call('set_theme', theme)
+
+
 def open_theme_window():
     new_theme_window = Toplevel(root)
-    new_theme_window.title("background theme")
+    new_theme_window.title("theme")
     new_theme_window.geometry("600x400")
     new_theme_window.resizable(False, False)
 
     button_light_theme = ttk.Button(new_theme_window, text="Thème blanc", command= lambda: theme_switch('light')).pack(pady=5)
     button_dark_theme = ttk.Button(new_theme_window, text="Thème sombre", command= lambda: theme_switch('dark')).pack(pady=5)
+
+def color_switch(color):
+    root.configure(background=color)
+
+
+def open_colors_window():
+    new_theme_window = Toplevel(root)
+    new_theme_window.title("background color")
+    new_theme_window.geometry("600x400")
+    new_theme_window.resizable(False, False)
+
+    button_red = ttk.Button(new_theme_window, text="Rouge", command= lambda: color_switch('red')).pack(pady=5)
+    button_blue = ttk.Button(new_theme_window, text="Bleu", command= lambda: color_switch('blue')).pack(pady=5)    
     
 # Menu simple
 menubar = Menu(root)
@@ -223,7 +236,8 @@ menubar.add_cascade(label="Help", menu=helpmenu)
 
 # ----- Menu personalisation -----
 persomenu = Menu(menubar, tearoff=0)
-persomenu.add_command(label="background theme", command=open_theme_window)
+# persomenu.add_command(label="theme", command=open_theme_window)
+persomenu.add_command(label="background color", command=open_colors_window)
 
 menubar.add_cascade(label="Personalisation", menu=persomenu)
 
