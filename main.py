@@ -192,7 +192,7 @@ def open_search_window():
     new_search_window = Toplevel(root)
     new_search_window.title("Search")
     new_search_window.geometry("600x400")
-    new_search_window.resizable(False, False)
+    new_search_window.resizable(True, True)
 
     Label(new_search_window, text="Texte à rechercher: ").pack(pady=10)
 
@@ -206,7 +206,7 @@ def open_replace_window():
     new_replace_window = Toplevel(root)
     new_replace_window.title("Replace")
     new_replace_window.geometry("600x400")
-    new_replace_window.resizable(False, False)
+    new_replace_window.resizable(True, True)
 
     Label(new_replace_window, text="Texte à remplacer: ").pack(pady=10)
     entree_utilisateur = Entry(new_replace_window, width=50).pack(pady=5)
