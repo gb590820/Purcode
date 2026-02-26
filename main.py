@@ -1,8 +1,10 @@
 from tkinter import *
 from tkinter import filedialog, messagebox, ttk
 from tkinter import TclError
+import json
 
 root = Tk()
+
 root.tk.call('source', 'Thèmes/Azure-ttk-theme-main/azure.tcl')
 root.tk.call('set_theme', 'light')
 root.geometry("600x400")
@@ -11,15 +13,18 @@ root.title("Python Text Editor")
 notebook = ttk.Notebook(root) #un widget Notebook, un conteneur capable de gérer des onglets
 notebook.pack(expand=True, fill='both')
 
+# On load un fichier json avec les couleurs qu'on veut utiliser
+with open('couleurs.json', 'r') as file:
+    colors = json.load(file)
+json.dumps(colors)
 
 text_widgets = [] # memoire qui stock la zone de texte pour chaque onglet
 filenames = []  # chaque onglet a son nom
 
-text_color = 'black'
 
 def newTab():
     onglet = Frame(notebook)
-    text = Text(onglet, fg=text_color)
+    text = Text(onglet)
     text.pack(expand=True, fill='both')
     notebook.add(onglet, text=f"Sans Nom {len(text_widgets)+1}")
     text_widgets.append(text)
@@ -205,7 +210,7 @@ def open_colors_window():
 
 
 def text_color_switch(color):
-    text_color = color
+    root.tk.call('set_text', color)
 
 def open_text_colors_window():
     new_theme_window = Toplevel(root)
@@ -213,8 +218,8 @@ def open_text_colors_window():
     new_theme_window.geometry("600x400")
     new_theme_window.resizable(False, False)
 
-    button_red = ttk.Button(new_theme_window, text="Rouge", command= lambda: text_color_switch('red')).pack(pady=5)
-    button_blue = ttk.Button(new_theme_window, text="Bleu", command= lambda: text_color_switch('blue')).pack(pady=5)   
+    button_red = ttk.Button(new_theme_window, text="Rouge", command= lambda: text_color_switch(colors["red"])).pack(pady=5)
+    button_blue = ttk.Button(new_theme_window, text="Bleu", command= lambda: text_color_switch(colors["blue"])).pack(pady=5)
     
 # Menu simple
 menubar = Menu(root)

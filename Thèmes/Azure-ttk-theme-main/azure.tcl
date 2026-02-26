@@ -85,3 +85,25 @@ proc set_theme {mode} {
         option add *Menu.selectcolor $colors(-fg)
 	}
 }
+
+# la methode que j'ai rajouter pour changer la couleur text uniquement:
+proc set_text {mode} {
+
+        ttk::style configure . \
+            -foreground $mode \
+            -insertcolor $mode 
+
+        tk_setPalette background [ttk::style lookup . -background] \
+            foreground [ttk::style lookup . -foreground] \
+            highlightColor [ttk::style lookup . -focuscolor] \
+            selectForeground [ttk::style lookup . -selectforeground] \
+            activeForeground [ttk::style lookup . -selectforeground]
+
+
+
+        option add *font [ttk::style lookup . -font]
+        option add *Menu.selectcolor $mode
+    
+	
+	 
+}
