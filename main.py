@@ -100,6 +100,16 @@ def close_current_tab(tab_index=None):
     if current_text is None:
         return
 
+    # Vérifie si le texte a été modifié depuis la dernière sauvegarde
+    if current_text.edit_modified():
+        notebook.select(current_index) # pour voir quel onglet c'est on va dessus
+        answer = messagebox.askyesnocancel("Sauvegarder ?", f"Voulez-vous sauvegarder les modifications de l'onglet {notebook.tab(current_index, 'text')} avant de quitter ?")
+        if answer:  # Oui
+            saveFile()
+        elif answer is None: 
+            return
+        # Non : on sauvegarde pas
+
     percolator = syntax_percolators.pop(current_text, None) # on enleve le texte du dico si existe pas none
     if percolator is not None:
         percolator.close()
@@ -414,7 +424,26 @@ root.bind("<Control-z>", lambda event: undo_action())
 root.bind("<Control-y>", lambda event: redo_action())
 root.bind("<Control-a>", lambda event: select_all_action())
 root.bind("<Control-w>", lambda event: close_current_tab())
-root.bind("<Control-q>", lambda event: root.quit())
+
+# Gestion de la fermeture 
+def on_closing():
+    # On parcourt du dernier au premier -> eviter probleme d'indice
+    indices_onglets_modifies = [
+    position for position, widget_text in enumerate(text_widgets)
+    if widget_text.edit_modified()
+    ]
+
+    for idx in reversed(indices_onglets_modifies):
+        notebook.select(idx)
+        close_current_tab(idx)
+
+    # vérifier s'il en reste
+    if not any(w.edit_modified() for w in text_widgets):
+        root.destroy()
+        return
+
+root.protocol("WM_DELETE_WINDOW", on_closing) # quand on ferme avec la croix en haut
+root.bind("<Control-q>", lambda event: on_closing())
 
 # Crée le premier onglet par défaut
 newTab()
