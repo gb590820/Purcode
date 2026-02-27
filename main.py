@@ -9,16 +9,15 @@ from idlelib.percolator import Percolator
 
 
 
-
-
 root = Tk()
 root.geometry("600x400")
 root.title("Python Text Editor")
 
-notebook = ttk.Notebook(root) #un widget Notebook, un conteneur capable de gérer des onglets
+# un widget Notebook, un conteneur capable de gérer des onglets
+notebook = ttk.Notebook(root)
 notebook.pack(expand=True, fill='both')
 
-text_widgets = [] # memoire qui stock la zone de texte pour chaque onglet
+text_widgets = []  # memoire qui stock la zone de texte pour chaque onglet
 filenames = []  # chaque onglet a son nom
 # Garde en mémoire les Percolator déjà branchés (1 par widget Text)
 syntax_percolators = {}
@@ -135,6 +134,7 @@ def close_tab_middle_click(event):
     close_current_tab(tab_index)
     return "break"
 
+
 def saveFile():
     current_index, current_text = get_current_tab()
     if current_text is None:
@@ -149,6 +149,7 @@ def saveFile():
             update_tab_title(current_index)
         except Exception as e:
             messagebox.showerror("Error", f"Could not save file: {e}")
+
 
 def saveAs():
     current_index, current_text = get_current_tab()
@@ -165,6 +166,7 @@ def saveAs():
         update_tab_title(current_index)
     except Exception as e:
         messagebox.showerror(title="Oops", message=f"Unable to save file: {e}")
+
 
 def openFile():
     current_index, current_text = get_current_tab()
@@ -196,10 +198,21 @@ def open_search_window():
 
     Label(new_search_window, text="Texte à rechercher: ").pack(pady=10)
 
-    texte_entree = Entry(new_search_window, width=50).pack(pady=5)
+    texte_entree = Entry(new_search_window, width=35)
+    texte_entree.pack(pady=5)
 
-    button_rechercher = ttk.Button(new_search_window, text="Rechercher").pack(pady=5)
-    button_fermer = ttk.Button(new_search_window, text="Fermer").pack(pady=5)
+    def close_search():
+        text_widget = get_current_text_widget()
+        if text_widget:
+            text_widget.tag_remove("highlight", "1.0", END)
+        new_search_window.destroy()
+        
+    new_search_window.protocol("WM_DELETE_WINDOW", close_search)
+        
+    button_rechercher = ttk.Button(
+        new_search_window, text="Rechercher", command=lambda: search_text(texte_entree.get())).pack(pady=5)
+    button_fermer = ttk.Button(new_search_window, text="Fermer",
+                               command=close_search).pack(pady=5)
 
 
 def open_replace_window():
@@ -209,12 +222,64 @@ def open_replace_window():
     new_replace_window.resizable(True, True)
 
     Label(new_replace_window, text="Texte à remplacer: ").pack(pady=10)
-    entree_utilisateur = Entry(new_replace_window, width=50).pack(pady=5)
+    entree_utilisateur_recherche = Entry(new_replace_window, width=35)
+    entree_utilisateur_recherche.pack(pady=5)
     Label(new_replace_window, text="Remplacé par: "). pack(pady=10)
-    entree_utilisateur = Entry(new_replace_window, width=50).pack(pady=5)
+    entree_utilisateur_remplacer = Entry(new_replace_window, width=35)
+    entree_utilisateur_remplacer.pack(pady=5)
 
-    button_remplacer = ttk.Button(new_replace_window, text="Remplacer").pack(pady=5)
-    button_fermer = ttk.Button(new_replace_window, text="Fermer").pack(pady=5)
+    button_remplacer = ttk.Button(
+        new_replace_window, text="Remplacer", command=lambda: replace_text(entree_utilisateur_recherche.get(), entree_utilisateur_remplacer.get())).pack(pady=5)
+    button_fermer = ttk.Button(new_replace_window, text="Fermer",
+                               command=lambda: new_replace_window.destroy()).pack(pady=5)
+
+
+def get_current_text_widget():
+    selected_tab_id = notebook.select()
+    selected_frame = notebook.nametowidget(selected_tab_id)
+
+    for child in selected_frame.winfo_children():
+        if isinstance(child, Text):
+            return child
+
+
+def search_text(pattern):
+    text_widget = get_current_text_widget()
+
+    text_widget.tag_remove("highlight", "1.0", END)
+
+    start = "1.0"
+    while True:
+        pos = text_widget.search(pattern, start, stopindex=END)
+        if not pos:
+            break
+
+        end = f"{pos}+{len(pattern)}c"
+        text_widget.tag_add("highlight", pos, end)
+        start = end
+
+    text_widget.tag_config("highlight", background="cyan")
+
+
+def replace_text(pattern, replacement):
+    text_widget = get_current_text_widget()
+
+    if not text_widget or not pattern:
+        return
+
+    start = "1.0"
+
+    while True:
+        pos = text_widget.search(pattern, start, stopindex=END)
+        if not pos:
+            break
+
+        end = f"{pos}+{len(pattern)}c"
+        text_widget.delete(pos, end)
+
+        text_widget.insert(pos, replacement)
+
+        start = f"{pos}+{len(replacement)}c"
 
 
 def undo_action():
@@ -403,7 +468,6 @@ helpmenu = Menu(menubar, tearoff=0)
 helpmenu.add_command(label="About", command=showAbout)
 helpmenu.add_command(label="Python Docs", command=lambda: not_implemented("Python Docs"))
 menubar.add_cascade(label="Help", menu=helpmenu)
-
 
 
 root.config(menu=menubar)
