@@ -1,6 +1,7 @@
 from tkinter import *
 from tkinter import filedialog, messagebox, ttk
 from tkinter import TclError
+import json
 from os.path import basename
 
 
@@ -10,6 +11,9 @@ from idlelib.percolator import Percolator
 
 
 root = Tk()
+
+root.tk.call('source', 'Thèmes/Azure-ttk-theme-main/azure.tcl')
+root.tk.call('set_theme', 'light')
 root.geometry("600x400")
 root.title("Python Text Editor")
 
@@ -17,7 +21,12 @@ root.title("Python Text Editor")
 notebook = ttk.Notebook(root)
 notebook.pack(expand=True, fill='both')
 
-text_widgets = []  # memoire qui stock la zone de texte pour chaque onglet
+# On load un fichier json avec les couleurs qu'on veut utiliser
+with open('couleurs.json', 'r') as file:
+    colors = json.load(file)
+json.dumps(colors)
+
+text_widgets = [] # memoire qui stock la zone de texte pour chaque onglet
 filenames = []  # chaque onglet a son nom
 # Garde en mémoire les Percolator déjà branchés (1 par widget Text)
 syntax_percolators = {}
@@ -395,7 +404,45 @@ def enable_drag_drop(text_widget):
     text_widget.bind("<B1-Motion>", on_mouse_move)
     text_widget.bind("<ButtonRelease-1>", on_mouse_release)
 
+def theme_switch(theme):
+    root.tk.call('set_theme', theme)
 
+def open_theme_window():
+    new_theme_window = Toplevel(root)
+    new_theme_window.title("theme")
+    new_theme_window.geometry("600x400")
+    new_theme_window.resizable(False, False)
+
+    button_light_theme = ttk.Button(new_theme_window, text="Thème blanc", command= lambda: theme_switch('light')).pack(pady=5)
+    button_dark_theme = ttk.Button(new_theme_window, text="Thème sombre", command= lambda: theme_switch('dark')).pack(pady=5)
+
+
+def background_color_switch(color):
+    root.tk_setPalette(color)
+
+def open_colors_window():
+    new_theme_window = Toplevel(root)
+    new_theme_window.title("background color")
+    new_theme_window.geometry("600x400")
+    new_theme_window.resizable(False, False)
+
+    button_red = ttk.Button(new_theme_window, text="Rouge", command= lambda: background_color_switch('red')).pack(pady=5)
+    button_blue = ttk.Button(new_theme_window, text="Bleu", command= lambda: background_color_switch('blue')).pack(pady=5)    
+
+
+def text_color_switch(color):
+    root.tk.call('set_text', color)
+
+def open_text_colors_window():
+    new_theme_window = Toplevel(root)
+    new_theme_window.title("text color")
+    new_theme_window.geometry("600x400")
+    new_theme_window.resizable(False, False)
+
+    button_red = ttk.Button(new_theme_window, text="Rouge", command= lambda: text_color_switch(colors["red"])).pack(pady=5)
+    button_blue = ttk.Button(new_theme_window, text="Bleu", command= lambda: text_color_switch(colors["blue"])).pack(pady=5)
+    
+# Menu simple
 
 def not_implemented(feature_name):
     messagebox.showinfo("Info", f"{feature_name} : bientôt disponible")
@@ -421,6 +468,11 @@ menubar.add_cascade(label="File", menu=filemenu)
 
 # ----- Edit -----
 editmenu = Menu(menubar, tearoff=0)
+editmenu.add_command(label="Search", command=open_search_window)
+editmenu.add_command(label="Replace", command=open_replace_window)
+#editmenu.add_command(label="Undo", command=text.edit_undo)
+
+
 editmenu.add_command(label="Undo", command=undo_action, accelerator="Ctrl+Z")
 editmenu.add_command(label="Redo", command=redo_action, accelerator="Ctrl+Y")
 editmenu.add_separator()
@@ -469,6 +521,13 @@ helpmenu.add_command(label="About", command=showAbout)
 helpmenu.add_command(label="Python Docs", command=lambda: not_implemented("Python Docs"))
 menubar.add_cascade(label="Help", menu=helpmenu)
 
+# ----- Menu personalisation -----
+persomenu = Menu(menubar, tearoff=0)
+persomenu.add_command(label="theme", command=open_theme_window)
+persomenu.add_command(label="background color", command=open_colors_window)
+persomenu.add_command(label="text color", command=open_text_colors_window)
+
+menubar.add_cascade(label="Personalisation", menu=persomenu)
 
 root.config(menu=menubar)
 
