@@ -4,3 +4,7 @@ Michel, Créer programme de base, 3
 Jules, Créer plusieurs onglets 2
 Michel, Glisser-déposer du texte, 4
 Mohamad, Rechercher/Remplacer, 1
+Jules, Ajout du retour en arrière (ctrl+z) & raccourcis de base, 1h30
+Jules, Ajout coloration synaxique, 0h40
+Jules, Ajout fermer onglets + menu, 2h
+Jules, Ajout menu sauvegarder avant de fermer 1h
