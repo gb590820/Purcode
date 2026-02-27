@@ -7,3 +7,7 @@ Mohamad, Rechercher/Remplacer, 1
 Amar, Menu de thème, 2
 Amar, changer couleur de fond, 2
 Amar, changer couleur du texte,  3
+Jules, Ajout du retour en arrière (ctrl+z) & raccourcis de base, 1h30
+Jules, Ajout coloration synaxique, 0h40
+Jules, Ajout fermer onglets + menu, 2h
+Jules, Ajout menu sauvegarder avant de fermer 1h
