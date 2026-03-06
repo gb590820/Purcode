@@ -30,6 +30,8 @@ text_widgets = [] # memoire qui stock la zone de texte pour chaque onglet
 filenames = []  # chaque onglet a son nom
 # Garde en mémoire les Percolator déjà branchés (1 par widget Text)
 syntax_percolators = {}
+# Associe chaque widget Text a sa colonne de numeros de lignes
+line_number_widgets = {}
 
 
 def get_current_tab():
@@ -69,12 +71,100 @@ def enable_syntax_highlighting(text_widget):
     syntax_percolators[text_widget] = percolator
 
 
+def update_line_numbers(text_widget):
+    """Rafraichit la numerotation des lignes du widget Text associe."""
+    line_numbers = line_number_widgets.get(text_widget)
+    if line_numbers is None:
+        return
+
+    last_index = text_widget.index("end-1c")   # ex: "12.5"
+    line_str, _col_str = last_index.split(".")
+    total_lines = int(line_str)
+
+    numbers = "\n".join(str(i) for i in range(1, total_lines + 1))
+
+    line_numbers.configure(state="normal") # mis en mode editable
+    line_numbers.delete("1.0", END) # supprime tout le contenu 
+    line_numbers.insert("1.0", numbers) # insere le nouveau contenu
+    line_numbers.configure(state="disabled") # verouille
+
+    # Ajuste la largeur automatiquement quand le nombre de lignes grandit.
+    line_numbers.configure(width=max(2, len(str(total_lines))) + 1)
+
+    # re-syncroniser le scroll
+    first_visible, _ = text_widget.yview() #tuple (pos haut vivible, pos bas visible)
+    line_numbers.yview_moveto(first_visible) # deplace les numero au meme niveau
+
+
 def newTab():
     onglet = Frame(notebook)
-    text = Text(onglet, undo=True, autoseparators=True, maxundo=-1)
-    text.pack(expand=True, fill='both')
+    
+    # on utulise grid pour placer des colones
+    #colonne 0 = line_numbers
+    #colonne 1 = text
+    #colonne 2 = scrollbar
+    
+    onglet.grid_rowconfigure(0, weight=1)  # ligne 0 peut s'etirer en hauteur
+    onglet.grid_columnconfigure(1, weight=1) # seule colone  peut s'etuer en largeur
+
+    line_numbers = Text( # création du widget pour les num de ligne
+        onglet, # créer dans onglet
+        width=4,
+        padx=4,
+        takefocus=0,
+        bd=0,
+        background="#f0f0f0",
+        foreground="#666666",
+        state="disabled",#lecture seule
+    )
+    line_numbers.grid(row=0, column=0, sticky="ns") # placer vertical (nord-Sud) a 0 0 
+
+    text = Text(onglet, undo=True, autoseparators=True, maxundo=-1) # la zone d'edition d'un onglet
+    text.grid(row=0, column=1, sticky="nsew") # placer zone de texte dans colonne 1
+
+    scrollbar = ttk.Scrollbar(onglet, orient="vertical") # créer la scoll-barr
+    scrollbar.grid(row=0, column=2, sticky="ns") # la positionne
+
+    def sync_scroll(first, last): # appelé quand le texte se deplace
+        scrollbar.set(first, last) # met a jour position scollbarr
+        line_numbers.yview_moveto(first) # alligne les numéro sur le meme first
+
+    def scroll_both(*args): # viens de la scrollbarr
+        text.yview(*args) # fait defiler zone text
+        line_numbers.yview(*args) # defiler zone numero
+
+    def line_number_mousewheel(event): # molette sur num ligne
+        if getattr(event, "num", None) == 4: # haut Linux
+            text.yview_scroll(-1, "units") #  -1 fait monter
+        elif getattr(event, "num", None) == 5: #bas Linux
+            text.yview_scroll(1, "units") # 1 fait baisser
+        else:
+            text.yview_scroll(int(-1 * (event.delta / 120)), "units") # Windows / mac
+        update_line_numbers(text)
+        return "break"
+    
+
+    text.configure(yscrollcommand=sync_scroll) # quand text se deplace appel a la fonction 
+    scrollbar.configure(command=scroll_both) # quand on bouge scollbarr appel a la fonction
+
+    #"bind -> quand cet evenement arrive sur ce widget, execute cette fonction.
+    line_numbers.bind("<MouseWheel>", line_number_mousewheel) # win / mac
+    line_numbers.bind("<Button-4>", line_number_mousewheel) # linux 
+    line_numbers.bind("<Button-5>", line_number_mousewheel) # linux
+
+    for sequence in ("<KeyRelease>", "<ButtonRelease-1>", "<MouseWheel>", "<Button-4>", "<Button-5>", "<Configure>"): # a chaque event clic scroll....
+        def on_text_event(event, tw=text):
+            update_line_numbers(tw) # quand un envent arrive mettre a jour les lignes 
+        text.bind(sequence, on_text_event, add="+") # update imediat
+
+    for sequence in ("<<Paste>>", "<<Cut>>", "<<Undo>>", "<<Redo>>", "<Return>", "<BackSpace>", "<Delete>"):
+        def on_text_change_event(event, tw=text):
+            root.after_idle(lambda: update_line_numbers(tw)) # update apres l'action
+        text.bind(sequence, on_text_change_event, add="+")
+
     notebook.add(onglet)
     text_widgets.append(text)
+    line_number_widgets[text] = line_numbers
     filenames.append(None)  # pas de nom au debut
     update_tab_title(len(text_widgets)-1) # va lui mettre le nom en fonction de cette fonction
     notebook.select(onglet)
@@ -85,6 +175,7 @@ def newTab():
 
     # Active le glisser-déposer de sélection dans cet onglet.
     enable_drag_drop(text)
+    update_line_numbers(text) # premiere initialisation
 
 
 def newFile():
@@ -94,6 +185,7 @@ def newFile():
     filenames[current_index] = None
     current_text.delete("1.0", END)
     update_tab_title(current_index)
+    update_line_numbers(current_text)#re initisalisation
 
 
 def close_current_tab(tab_index=None):
@@ -121,6 +213,8 @@ def close_current_tab(tab_index=None):
     percolator = syntax_percolators.pop(current_text, None) # on enleve le texte du dico si existe pas none
     if percolator is not None:
         percolator.close()
+
+    line_number_widgets.pop(current_text, None) # supp enresitreme num ligne
 
     notebook.forget(current_index) # retire de l'UI
     text_widgets.pop(current_index) # supp de notre liste 
@@ -191,6 +285,7 @@ def openFile():
         current_text.insert("1.0", t)
         filenames[current_index] = path  # mémorise le nom du fichier pour cet onglet
         update_tab_title(current_index)
+        update_line_numbers(current_text)
     except Exception as e:
         messagebox.showerror("Error", f"Could not open file: {e}")
 
@@ -289,6 +384,8 @@ def replace_text(pattern, replacement):
         text_widget.insert(pos, replacement)
 
         start = f"{pos}+{len(replacement)}c"
+
+    update_line_numbers(text_widget) # modification probable donc recalcul
 
 
 def undo_action():
