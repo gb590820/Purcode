@@ -9,7 +9,6 @@ from idlelib.colorizer import ColorDelegator
 from idlelib.percolator import Percolator
 
 
-
 root = Tk()
 
 root.tk.call('source', 'Thèmes/Azure-ttk-theme-main/azure.tcl')
@@ -26,7 +25,7 @@ with open('couleurs.json', 'r') as file:
     colors = json.load(file)
 json.dumps(colors)
 
-text_widgets = [] # memoire qui stock la zone de texte pour chaque onglet
+text_widgets = []  # memoire qui stock la zone de texte pour chaque onglet
 filenames = []  # chaque onglet a son nom
 # Garde en mémoire les Percolator déjà branchés (1 par widget Text)
 syntax_percolators = {}
@@ -55,7 +54,7 @@ def enable_syntax_highlighting(text_widget):
     """Active la coloration syntaxique IDLE sur un widget Text."""
     if text_widget in syntax_percolators:
         return  # Déjà activé pour ce Text, on évite un double branchement
-    
+
     # 1) Percolator intercepte les insert/delete du widget Text.
     percolator = Percolator(text_widget)
 
@@ -64,8 +63,8 @@ def enable_syntax_highlighting(text_widget):
     # ColorDelegator marque une zone modifiée (tag TODO), puis recolore cette zone et son contexte syntaxique.
 
     # 3) Branche le colorizer dans la chaîne d'interception.
-    #    quand on tape du texte (Text.insert) -> interception 
-    percolator.insertfilter(colorizer) # colorizer deviens un filtre
+    #    quand on tape du texte (Text.insert) -> interception
+    percolator.insertfilter(colorizer)  # colorizer deviens un filtre
 
     # 4) On mémorise le percolator pour cet onglet.
     syntax_percolators[text_widget] = percolator
@@ -83,90 +82,103 @@ def update_line_numbers(text_widget):
 
     numbers = "\n".join(str(i) for i in range(1, total_lines + 1))
 
-    line_numbers.configure(state="normal") # mis en mode editable
-    line_numbers.delete("1.0", END) # supprime tout le contenu 
-    line_numbers.insert("1.0", numbers) # insere le nouveau contenu
-    line_numbers.configure(state="disabled") # verouille
+    line_numbers.configure(state="normal")  # mis en mode editable
+    line_numbers.delete("1.0", END)  # supprime tout le contenu
+    line_numbers.insert("1.0", numbers)  # insere le nouveau contenu
+    line_numbers.configure(state="disabled")  # verouille
 
     # Ajuste la largeur automatiquement quand le nombre de lignes grandit.
     line_numbers.configure(width=max(2, len(str(total_lines))) + 1)
 
     # re-syncroniser le scroll
-    first_visible, _ = text_widget.yview() #tuple (pos haut vivible, pos bas visible)
-    line_numbers.yview_moveto(first_visible) # deplace les numero au meme niveau
+    # tuple (pos haut vivible, pos bas visible)
+    first_visible, _ = text_widget.yview()
+    # deplace les numero au meme niveau
+    line_numbers.yview_moveto(first_visible)
 
 
 def newTab():
     onglet = Frame(notebook)
-    
-    # on utulise grid pour placer des colones
-    #colonne 0 = line_numbers
-    #colonne 1 = text
-    #colonne 2 = scrollbar
-    
-    onglet.grid_rowconfigure(0, weight=1)  # ligne 0 peut s'etirer en hauteur
-    onglet.grid_columnconfigure(1, weight=1) # seule colone  peut s'etuer en largeur
 
-    line_numbers = Text( # création du widget pour les num de ligne
-        onglet, # créer dans onglet
+    # on utulise grid pour placer des colones
+    # colonne 0 = line_numbers
+    # colonne 1 = text
+    # colonne 2 = scrollbar
+
+    onglet.grid_rowconfigure(0, weight=1)  # ligne 0 peut s'etirer en hauteur
+    # seule colone  peut s'etuer en largeur
+    onglet.grid_columnconfigure(1, weight=1)
+
+    line_numbers = Text(  # création du widget pour les num de ligne
+        onglet,  # créer dans onglet
         width=4,
         padx=4,
         takefocus=0,
         bd=0,
         background="#f0f0f0",
         foreground="#666666",
-        state="disabled",#lecture seule
+        state="disabled",  # lecture seule
     )
-    line_numbers.grid(row=0, column=0, sticky="ns") # placer vertical (nord-Sud) a 0 0 
+    # placer vertical (nord-Sud) a 0 0
+    line_numbers.grid(row=0, column=0, sticky="ns")
 
-    text = Text(onglet, undo=True, autoseparators=True, maxundo=-1) # la zone d'edition d'un onglet
-    text.grid(row=0, column=1, sticky="nsew") # placer zone de texte dans colonne 1
+    text = Text(onglet, undo=True, autoseparators=True,
+                maxundo=-1)  # la zone d'edition d'un onglet
+    # placer zone de texte dans colonne 1
+    text.grid(row=0, column=1, sticky="nsew")
 
-    scrollbar = ttk.Scrollbar(onglet, orient="vertical") # créer la scoll-barr
-    scrollbar.grid(row=0, column=2, sticky="ns") # la positionne
+    scrollbar = ttk.Scrollbar(onglet, orient="vertical")  # créer la scoll-barr
+    scrollbar.grid(row=0, column=2, sticky="ns")  # la positionne
 
-    def sync_scroll(first, last): # appelé quand le texte se deplace
-        scrollbar.set(first, last) # met a jour position scollbarr
-        line_numbers.yview_moveto(first) # alligne les numéro sur le meme first
+    def sync_scroll(first, last):  # appelé quand le texte se deplace
+        scrollbar.set(first, last)  # met a jour position scollbarr
+        # alligne les numéro sur le meme first
+        line_numbers.yview_moveto(first)
 
-    def scroll_both(*args): # viens de la scrollbarr
-        text.yview(*args) # fait defiler zone text
-        line_numbers.yview(*args) # defiler zone numero
+    def scroll_both(*args):  # viens de la scrollbarr
+        text.yview(*args)  # fait defiler zone text
+        line_numbers.yview(*args)  # defiler zone numero
 
-    def line_number_mousewheel(event): # molette sur num ligne
-        if getattr(event, "num", None) == 4: # haut Linux
-            text.yview_scroll(-1, "units") #  -1 fait monter
-        elif getattr(event, "num", None) == 5: #bas Linux
-            text.yview_scroll(1, "units") # 1 fait baisser
+    def line_number_mousewheel(event):  # molette sur num ligne
+        if getattr(event, "num", None) == 4:  # haut Linux
+            text.yview_scroll(-1, "units")  # -1 fait monter
+        elif getattr(event, "num", None) == 5:  # bas Linux
+            text.yview_scroll(1, "units")  # 1 fait baisser
         else:
-            text.yview_scroll(int(-1 * (event.delta / 120)), "units") # Windows / mac
+            text.yview_scroll(int(-1 * (event.delta / 120)),
+                              "units")  # Windows / mac
         update_line_numbers(text)
         return "break"
-    
 
-    text.configure(yscrollcommand=sync_scroll) # quand text se deplace appel a la fonction 
-    scrollbar.configure(command=scroll_both) # quand on bouge scollbarr appel a la fonction
+    # quand text se deplace appel a la fonction
+    text.configure(yscrollcommand=sync_scroll)
+    # quand on bouge scollbarr appel a la fonction
+    scrollbar.configure(command=scroll_both)
 
-    #"bind -> quand cet evenement arrive sur ce widget, execute cette fonction.
-    line_numbers.bind("<MouseWheel>", line_number_mousewheel) # win / mac
-    line_numbers.bind("<Button-4>", line_number_mousewheel) # linux 
-    line_numbers.bind("<Button-5>", line_number_mousewheel) # linux
+    # "bind -> quand cet evenement arrive sur ce widget, execute cette fonction.
+    line_numbers.bind("<MouseWheel>", line_number_mousewheel)  # win / mac
+    line_numbers.bind("<Button-4>", line_number_mousewheel)  # linux
+    line_numbers.bind("<Button-5>", line_number_mousewheel)  # linux
 
-    for sequence in ("<KeyRelease>", "<ButtonRelease-1>", "<MouseWheel>", "<Button-4>", "<Button-5>", "<Configure>"): # a chaque event clic scroll....
+    # a chaque event clic scroll....
+    for sequence in ("<KeyRelease>", "<ButtonRelease-1>", "<MouseWheel>", "<Button-4>", "<Button-5>", "<Configure>"):
         def on_text_event(event, tw=text):
-            update_line_numbers(tw) # quand un envent arrive mettre a jour les lignes 
-        text.bind(sequence, on_text_event, add="+") # update imediat
+            # quand un envent arrive mettre a jour les lignes
+            update_line_numbers(tw)
+        text.bind(sequence, on_text_event, add="+")  # update imediat
 
     for sequence in ("<<Paste>>", "<<Cut>>", "<<Undo>>", "<<Redo>>", "<Return>", "<BackSpace>", "<Delete>"):
         def on_text_change_event(event, tw=text):
-            root.after_idle(lambda: update_line_numbers(tw)) # update apres l'action
+            # update apres l'action
+            root.after_idle(lambda: update_line_numbers(tw))
         text.bind(sequence, on_text_change_event, add="+")
 
     notebook.add(onglet)
     text_widgets.append(text)
     line_number_widgets[text] = line_numbers
     filenames.append(None)  # pas de nom au debut
-    update_tab_title(len(text_widgets)-1) # va lui mettre le nom en fonction de cette fonction
+    # va lui mettre le nom en fonction de cette fonction
+    update_tab_title(len(text_widgets)-1)
     notebook.select(onglet)
 
     # Active la coloration dès la création de l'onglet.
@@ -175,7 +187,7 @@ def newTab():
 
     # Active le glisser-déposer de sélection dans cet onglet.
     enable_drag_drop(text)
-    update_line_numbers(text) # premiere initialisation
+    update_line_numbers(text)  # premiere initialisation
 
 
 def newFile():
@@ -185,12 +197,13 @@ def newFile():
     filenames[current_index] = None
     current_text.delete("1.0", END)
     update_tab_title(current_index)
-    update_line_numbers(current_text)#re initisalisation
+    update_line_numbers(current_text)  # re initisalisation
 
 
 def close_current_tab(tab_index=None):
     if tab_index is None:
-        current_index, current_text = get_current_tab()  # recup position et le widget de texte
+        # recup position et le widget de texte
+        current_index, current_text = get_current_tab()
     else:
         current_index = tab_index
         if current_index < 0 or current_index >= len(text_widgets):
@@ -202,30 +215,34 @@ def close_current_tab(tab_index=None):
 
     # Vérifie si le texte a été modifié depuis la dernière sauvegarde
     if current_text.edit_modified():
-        notebook.select(current_index) # pour voir quel onglet c'est on va dessus
-        answer = messagebox.askyesnocancel("Sauvegarder ?", f"Voulez-vous sauvegarder les modifications de l'onglet {notebook.tab(current_index, 'text')} avant de quitter ?")
+        # pour voir quel onglet c'est on va dessus
+        notebook.select(current_index)
+        answer = messagebox.askyesnocancel(
+            "Sauvegarder ?", f"Voulez-vous sauvegarder les modifications de l'onglet {notebook.tab(current_index, 'text')} avant de quitter ?")
         if answer:  # Oui
             if not saveFile():
                 return False
-        elif answer is None: 
+        elif answer is None:
             return False
         # Non : on sauvegarde pas
 
-    percolator = syntax_percolators.pop(current_text, None) # on enleve le texte du dico si existe pas none
+    # on enleve le texte du dico si existe pas none
+    percolator = syntax_percolators.pop(current_text, None)
     if percolator is not None:
         percolator.close()
 
-    line_number_widgets.pop(current_text, None) # supp enresitreme num ligne
+    line_number_widgets.pop(current_text, None)  # supp enresitreme num ligne
 
-    notebook.forget(current_index) # retire de l'UI
-    text_widgets.pop(current_index) # supp de notre liste 
-    filenames.pop(current_index) # supp le nom
+    notebook.forget(current_index)  # retire de l'UI
+    text_widgets.pop(current_index)  # supp de notre liste
+    filenames.pop(current_index)  # supp le nom
 
     if not text_widgets:
-        newTab() # si plus d'onglet on en ouvre un nouveau ( peu etre juste quitetr le logitiel)
+        newTab()  # si plus d'onglet on en ouvre un nouveau ( peu etre juste quitetr le logitiel)
         return True
 
-    for index in range(current_index, len(text_widgets)): # on parcours de l'onglet fermé à la fin
+    # on parcours de l'onglet fermé à la fin
+    for index in range(current_index, len(text_widgets)):
         update_tab_title(index)
 
     return True
@@ -234,7 +251,8 @@ def close_current_tab(tab_index=None):
 def close_tab_middle_click(event):
     """Ferme l'onglet cliqué avec la molette."""
     try:
-        tab_index = notebook.index(f"@{event.x},{event.y}") #  @ = coordonnées f-string Python : insérer des variables dans une chaîne.
+        # @ = coordonnées f-string Python : insérer des variables dans une chaîne.
+        tab_index = notebook.index(f"@{event.x},{event.y}")
     except TclError:
         return
     close_current_tab(tab_index)
@@ -292,7 +310,8 @@ def openFile():
             t = f.read()
         current_text.delete("1.0", END)
         current_text.insert("1.0", t)
-        filenames[current_index] = path  # mémorise le nom du fichier pour cet onglet
+        # mémorise le nom du fichier pour cet onglet
+        filenames[current_index] = path
         update_tab_title(current_index)
         update_line_numbers(current_text)
     except Exception as e:
@@ -319,9 +338,9 @@ def open_search_window():
         if text_widget:
             text_widget.tag_remove("highlight", "1.0", END)
         new_search_window.destroy()
-        
+
     new_search_window.protocol("WM_DELETE_WINDOW", close_search)
-        
+
     button_rechercher = ttk.Button(
         new_search_window, text="Rechercher", command=lambda: search_text(texte_entree.get())).pack(pady=5)
     button_fermer = ttk.Button(new_search_window, text="Fermer",
@@ -351,9 +370,12 @@ def get_current_text_widget():
     selected_tab_id = notebook.select()
     selected_frame = notebook.nametowidget(selected_tab_id)
 
+    counter = 0
+
     for child in selected_frame.winfo_children():
-        if isinstance(child, Text):
+        if isinstance(child, Text) and counter != 0:
             return child
+        counter = counter + 1
 
 
 def search_text(pattern):
@@ -394,7 +416,7 @@ def replace_text(pattern, replacement):
 
         start = f"{pos}+{len(replacement)}c"
 
-    update_line_numbers(text_widget) # modification probable donc recalcul
+    update_line_numbers(text_widget)  # modification probable donc recalcul
 
 
 def undo_action():
@@ -501,7 +523,8 @@ def enable_drag_drop(text_widget):
 
         # insérer et selectionner le texte déplacé
         text_widget.insert(drop_index, selected_text)
-        text_widget.tag_add("sel", drop_index, f"{drop_index}+{len(selected_text)}c")
+        text_widget.tag_add("sel", drop_index,
+                            f"{drop_index}+{len(selected_text)}c")
 
         drag_data["dragging"] = False
         return "break"
@@ -510,8 +533,10 @@ def enable_drag_drop(text_widget):
     text_widget.bind("<B1-Motion>", on_mouse_move)
     text_widget.bind("<ButtonRelease-1>", on_mouse_release)
 
+
 def theme_switch(theme):
     root.tk.call('set_theme', theme)
+
 
 def open_theme_window():
     new_theme_window = Toplevel(root)
@@ -519,12 +544,15 @@ def open_theme_window():
     new_theme_window.geometry("600x400")
     new_theme_window.resizable(False, False)
 
-    button_light_theme = ttk.Button(new_theme_window, text="Thème blanc", command= lambda: theme_switch('light')).pack(pady=5)
-    button_dark_theme = ttk.Button(new_theme_window, text="Thème sombre", command= lambda: theme_switch('dark')).pack(pady=5)
+    button_light_theme = ttk.Button(
+        new_theme_window, text="Thème blanc", command=lambda: theme_switch('light')).pack(pady=5)
+    button_dark_theme = ttk.Button(
+        new_theme_window, text="Thème sombre", command=lambda: theme_switch('dark')).pack(pady=5)
 
 
 def background_color_switch(color):
     root.tk_setPalette(color)
+
 
 def open_colors_window():
     new_theme_window = Toplevel(root)
@@ -532,12 +560,15 @@ def open_colors_window():
     new_theme_window.geometry("600x400")
     new_theme_window.resizable(False, False)
 
-    button_red = ttk.Button(new_theme_window, text="Rouge", command= lambda: background_color_switch('red')).pack(pady=5)
-    button_blue = ttk.Button(new_theme_window, text="Bleu", command= lambda: background_color_switch('blue')).pack(pady=5)    
+    button_red = ttk.Button(new_theme_window, text="Rouge",
+                            command=lambda: background_color_switch('red')).pack(pady=5)
+    button_blue = ttk.Button(new_theme_window, text="Bleu",
+                             command=lambda: background_color_switch('blue')).pack(pady=5)
 
 
 def text_color_switch(color):
     root.tk.call('set_text', color)
+
 
 def open_text_colors_window():
     new_theme_window = Toplevel(root)
@@ -545,10 +576,13 @@ def open_text_colors_window():
     new_theme_window.geometry("600x400")
     new_theme_window.resizable(False, False)
 
-    button_red = ttk.Button(new_theme_window, text="Rouge", command= lambda: text_color_switch(colors["red"])).pack(pady=5)
-    button_blue = ttk.Button(new_theme_window, text="Bleu", command= lambda: text_color_switch(colors["blue"])).pack(pady=5)
-    
+    button_red = ttk.Button(new_theme_window, text="Rouge",
+                            command=lambda: text_color_switch(colors["red"])).pack(pady=5)
+    button_blue = ttk.Button(new_theme_window, text="Bleu",
+                             command=lambda: text_color_switch(colors["blue"])).pack(pady=5)
+
 # Menu simple
+
 
 def not_implemented(feature_name):
     messagebox.showinfo("Info", f"{feature_name} : bientôt disponible")
@@ -561,14 +595,17 @@ filemenu = Menu(menubar, tearoff=0)
 filemenu.add_command(label="New Tab", command=newTab, accelerator="Ctrl+T")
 filemenu.add_command(label="New File", command=newFile, accelerator="Ctrl+N")
 filemenu.add_command(label="Open...", command=openFile, accelerator="Ctrl+O")
-#filemenu.add_command(label="Open Module...", command=lambda: not_implemented("Open Module"))
-filemenu.add_command(label="Module Browser", command=lambda: not_implemented("Module Browser"))
-#filemenu.add_command(label="Path Browser", command=lambda: not_implemented("Path Browser"))
+# filemenu.add_command(label="Open Module...", command=lambda: not_implemented("Open Module"))
+filemenu.add_command(label="Module Browser",
+                     command=lambda: not_implemented("Module Browser"))
+# filemenu.add_command(label="Path Browser", command=lambda: not_implemented("Path Browser"))
 filemenu.add_separator()
 filemenu.add_command(label="Save", command=saveFile, accelerator="Ctrl+S")
-filemenu.add_command(label="Save As...", command=saveAs, accelerator="Ctrl+Shift+S")
+filemenu.add_command(label="Save As...", command=saveAs,
+                     accelerator="Ctrl+Shift+S")
 filemenu.add_separator()
-filemenu.add_command(label="Close Window", command=close_current_tab, accelerator="Ctrl+W")
+filemenu.add_command(label="Close Window",
+                     command=close_current_tab, accelerator="Ctrl+W")
 filemenu.add_command(label="Exit", command=root.quit, accelerator="Ctrl+Q")
 menubar.add_cascade(label="File", menu=filemenu)
 
@@ -576,44 +613,56 @@ menubar.add_cascade(label="File", menu=filemenu)
 editmenu = Menu(menubar, tearoff=0)
 editmenu.add_command(label="Search", command=open_search_window)
 editmenu.add_command(label="Replace", command=open_replace_window)
-#editmenu.add_command(label="Undo", command=text.edit_undo)
+# editmenu.add_command(label="Undo", command=text.edit_undo)
 
 
 editmenu.add_command(label="Undo", command=undo_action, accelerator="Ctrl+Z")
 editmenu.add_command(label="Redo", command=redo_action, accelerator="Ctrl+Y")
 editmenu.add_separator()
-editmenu.add_command(label="Select All", command=select_all_action, accelerator="Ctrl+A")
+editmenu.add_command(label="Select All",
+                     command=select_all_action, accelerator="Ctrl+A")
 editmenu.add_command(label="Cut", command=cut_action, accelerator="Ctrl+X")
 editmenu.add_command(label="Copy", command=copy_action, accelerator="Ctrl+C")
 editmenu.add_command(label="Paste", command=paste_action, accelerator="Ctrl+V")
 editmenu.add_separator()
-editmenu.add_command(label="Find...", command=open_search_window, accelerator="Ctrl+F")
-editmenu.add_command(label="Replace...", command=open_replace_window, accelerator="Ctrl+H")
-editmenu.add_command(label="Go to Line", command=lambda: not_implemented("Go to Line"))
-#editmenu.add_command(label="Show Completions", command=lambda: not_implemented("Show Completions"))
-#editmenu.add_command(label="Show Call Tip", command=lambda: not_implemented("Show Call Tip"))
+editmenu.add_command(
+    label="Find...", command=open_search_window, accelerator="Ctrl+F")
+editmenu.add_command(label="Replace...",
+                     command=open_replace_window, accelerator="Ctrl+H")
+editmenu.add_command(label="Go to Line",
+                     command=lambda: not_implemented("Go to Line"))
+# editmenu.add_command(label="Show Completions", command=lambda: not_implemented("Show Completions"))
+# editmenu.add_command(label="Show Call Tip", command=lambda: not_implemented("Show Call Tip"))
 menubar.add_cascade(label="Edit", menu=editmenu)
 
 # ----- Format -----
 formatmenu = Menu(menubar, tearoff=0)
-formatmenu.add_command(label="Format Paragraph", command=lambda: not_implemented("Format Paragraph"))
-formatmenu.add_command(label="Indent Region", command=lambda: not_implemented("Indent Region"))
-formatmenu.add_command(label="Dedent Region", command=lambda: not_implemented("Dedent Region"))
-formatmenu.add_command(label="Comment Out Region", command=lambda: not_implemented("Comment Out Region"))
-formatmenu.add_command(label="Uncomment Region", command=lambda: not_implemented("Uncomment Region"))
+formatmenu.add_command(label="Format Paragraph",
+                       command=lambda: not_implemented("Format Paragraph"))
+formatmenu.add_command(label="Indent Region",
+                       command=lambda: not_implemented("Indent Region"))
+formatmenu.add_command(label="Dedent Region",
+                       command=lambda: not_implemented("Dedent Region"))
+formatmenu.add_command(label="Comment Out Region",
+                       command=lambda: not_implemented("Comment Out Region"))
+formatmenu.add_command(label="Uncomment Region",
+                       command=lambda: not_implemented("Uncomment Region"))
 menubar.add_cascade(label="Format", menu=formatmenu)
 
 # ----- Run -----
 runmenu = Menu(menubar, tearoff=0)
-runmenu.add_command(label="Run Module", command=lambda: not_implemented("Run Module"))
-#runmenu.add_command(label="Check Module", command=lambda: not_implemented("Check Module"))
-#runmenu.add_command(label="Python Shell", command=lambda: not_implemented("Python Shell"))
+runmenu.add_command(label="Run Module",
+                    command=lambda: not_implemented("Run Module"))
+# runmenu.add_command(label="Check Module", command=lambda: not_implemented("Check Module"))
+# runmenu.add_command(label="Python Shell", command=lambda: not_implemented("Python Shell"))
 menubar.add_cascade(label="Run", menu=runmenu)
 
 # ----- Options -----
 optionsmenu = Menu(menubar, tearoff=0)
-optionsmenu.add_command(label="Configure editeur", command=lambda: not_implemented("Configure editeur"))
-optionsmenu.add_command(label="Show Line Numbers", command=lambda: not_implemented("Show Line Numbers"))
+optionsmenu.add_command(label="Configure editeur",
+                        command=lambda: not_implemented("Configure editeur"))
+optionsmenu.add_command(label="Show Line Numbers",
+                        command=lambda: not_implemented("Show Line Numbers"))
 menubar.add_cascade(label="Options", menu=optionsmenu)
 
 # ----- Window -----
@@ -624,7 +673,8 @@ menubar.add_cascade(label="Window", menu=windowmenu)
 # ----- Help -----
 helpmenu = Menu(menubar, tearoff=0)
 helpmenu.add_command(label="About", command=showAbout)
-helpmenu.add_command(label="Python Docs", command=lambda: not_implemented("Python Docs"))
+helpmenu.add_command(label="Python Docs",
+                     command=lambda: not_implemented("Python Docs"))
 menubar.add_cascade(label="Help", menu=helpmenu)
 
 # ----- Menu personalisation -----
@@ -638,9 +688,10 @@ menubar.add_cascade(label="Personalisation", menu=persomenu)
 root.config(menu=menubar)
 
 
-notebook.bind("<Button-2>", close_tab_middle_click) # boutton 2 c'est le clique molette 
+# boutton 2 c'est le clique molette
+notebook.bind("<Button-2>", close_tab_middle_click)
 
-#Gestion des raccourcis claviers
+# Gestion des raccourcis claviers
 
 root.bind("<Control-t>", lambda event: newTab())
 root.bind("<Control-n>", lambda event: newFile())
@@ -654,12 +705,14 @@ root.bind("<Control-y>", lambda event: redo_action())
 root.bind("<Control-a>", lambda event: select_all_action())
 root.bind("<Control-w>", lambda event: close_current_tab())
 
-# Gestion de la fermeture 
+# Gestion de la fermeture
+
+
 def on_closing():
     # On parcourt du dernier au premier -> eviter probleme d'indice
     indices_onglets_modifies = [
-    position for position, widget_text in enumerate(text_widgets)
-    if widget_text.edit_modified()
+        position for position, widget_text in enumerate(text_widgets)
+        if widget_text.edit_modified()
     ]
 
     for idx in reversed(indices_onglets_modifies):
@@ -672,7 +725,9 @@ def on_closing():
         root.destroy()
         return
 
-root.protocol("WM_DELETE_WINDOW", on_closing) # quand on ferme avec la croix en haut
+
+# quand on ferme avec la croix en haut
+root.protocol("WM_DELETE_WINDOW", on_closing)
 root.bind("<Control-q>", lambda event: on_closing())
 
 # Crée le premier onglet par défaut
