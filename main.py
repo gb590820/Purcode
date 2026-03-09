@@ -194,20 +194,21 @@ def close_current_tab(tab_index=None):
     else:
         current_index = tab_index
         if current_index < 0 or current_index >= len(text_widgets):
-            return
+            return False
         current_text = text_widgets[current_index]
 
     if current_text is None:
-        return
+        return False
 
     # Vérifie si le texte a été modifié depuis la dernière sauvegarde
     if current_text.edit_modified():
         notebook.select(current_index) # pour voir quel onglet c'est on va dessus
         answer = messagebox.askyesnocancel("Sauvegarder ?", f"Voulez-vous sauvegarder les modifications de l'onglet {notebook.tab(current_index, 'text')} avant de quitter ?")
         if answer:  # Oui
-            saveFile()
+            if not saveFile():
+                return False
         elif answer is None: 
-            return
+            return False
         # Non : on sauvegarde pas
 
     percolator = syntax_percolators.pop(current_text, None) # on enleve le texte du dico si existe pas none
@@ -222,10 +223,12 @@ def close_current_tab(tab_index=None):
 
     if not text_widgets:
         newTab() # si plus d'onglet on en ouvre un nouveau ( peu etre juste quitetr le logitiel)
-        return
+        return True
 
     for index in range(current_index, len(text_widgets)): # on parcours de l'onglet fermé à la fin
         update_tab_title(index)
+
+    return True
 
 
 def close_tab_middle_click(event):
@@ -241,34 +244,40 @@ def close_tab_middle_click(event):
 def saveFile():
     current_index, current_text = get_current_tab()
     if current_text is None:
-        return
+        return False
     if filenames[current_index] is None:
-        saveAs()
+        return saveAs()
     else:
         try:
             t = current_text.get("1.0", END)
             with open(filenames[current_index], 'w', encoding='utf-8') as f:
                 f.write(t)
+            current_text.edit_modified(False)
             update_tab_title(current_index)
+            return True
         except Exception as e:
             messagebox.showerror("Error", f"Could not save file: {e}")
+            return False
 
 
 def saveAs():
     current_index, current_text = get_current_tab()
     if current_text is None:
-        return
+        return False
     path = filedialog.asksaveasfilename(defaultextension='.py')
     if not path:
-        return
+        return False
     try:
         t = current_text.get("1.0", END)
         with open(path, 'w', encoding='utf-8') as f:
             f.write(t)
         filenames[current_index] = path  # mémorise le nom pour cet onglet
+        current_text.edit_modified(False)
         update_tab_title(current_index)
+        return True
     except Exception as e:
         messagebox.showerror(title="Oops", message=f"Unable to save file: {e}")
+        return False
 
 
 def openFile():
@@ -655,7 +664,8 @@ def on_closing():
 
     for idx in reversed(indices_onglets_modifies):
         notebook.select(idx)
-        close_current_tab(idx)
+        if not close_current_tab(idx):
+            return
 
     # vérifier s'il en reste
     if not any(w.edit_modified() for w in text_widgets):
