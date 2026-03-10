@@ -3,7 +3,9 @@ from tkinter import filedialog, messagebox, ttk
 from tkinter import TclError
 import json
 from os.path import basename
-
+import subprocess
+import threading
+import os
 
 from idlelib.colorizer import ColorDelegator
 from idlelib.percolator import Percolator
@@ -31,6 +33,8 @@ filenames = []  # chaque onglet a son nom
 syntax_percolators = {}
 # Associe chaque widget Text a sa colonne de numeros de lignes
 line_number_widgets = {}
+# Associe chaque widget Text a sa colonne terminal
+terminal_widgets = {}
 
 
 def get_current_tab():
@@ -97,6 +101,43 @@ def update_line_numbers(text_widget):
     line_numbers.yview_moveto(first_visible)
 
 
+def update_terminal_prompt(text_widget):
+    """Update the terminal prompt with file name and directory."""
+    terminal = terminal_widgets.get(text_widget)
+    if terminal is None:
+        return
+    
+    # Find the current tab index
+    current_index, current_text = get_current_tab()
+    if current_text != text_widget:
+        return
+    
+    # Get the last line to remove old prompt
+    last_line = terminal.get("end-2c linestart", END)
+    if last_line.strip():  # Only if there's content
+        # Find and replace the prompt on the last line
+        line_start = terminal.index("end-2c linestart")
+        line_end = terminal.index("end-1c")
+        
+        # Get the old prompt and extract just the command part
+        old_content = terminal.get(line_start, line_end)
+        
+        # Generate new prompt
+        if filenames[current_index]:
+            file_path = filenames[current_index]
+            new_prompt = f"$ {file_path} "
+        else:
+            new_prompt = f"$ {os.getcwd()} "
+        
+        # Replace old prompt with new one
+        if "$ " in old_content:
+            parts = old_content.split("$ ", 1)
+            if len(parts) > 1:
+                command = parts[-1]
+                terminal.delete(line_start, line_end)
+                terminal.insert(line_start, new_prompt + command)
+
+
 def newTab():
     onglet = Frame(notebook)
 
@@ -106,6 +147,7 @@ def newTab():
     # colonne 2 = scrollbar
 
     onglet.grid_rowconfigure(0, weight=1)  # ligne 0 peut s'etirer en hauteur
+    onglet.grid_rowconfigure(1, weight=1)  # ligne 1 pour le terminal
     # seule colone  peut s'etuer en largeur
     onglet.grid_columnconfigure(1, weight=1)
 
@@ -127,8 +169,15 @@ def newTab():
     # placer zone de texte dans colonne 1
     text.grid(row=0, column=1, sticky="nsew")
 
+    # Terminal
+    terminal = Text(onglet, background='black', foreground='white', font=('Courier', 10), insertbackground='white')
+    terminal.grid(row=1, column=1, sticky="nsew")
+
     scrollbar = ttk.Scrollbar(onglet, orient="vertical")  # créer la scoll-barr
     scrollbar.grid(row=0, column=2, sticky="ns")  # la positionne
+
+    terminal_scrollbar = ttk.Scrollbar(onglet, orient="vertical", command=terminal.yview)
+    terminal_scrollbar.grid(row=1, column=2, sticky="ns")
 
     def sync_scroll(first, last):  # appelé quand le texte se deplace
         scrollbar.set(first, last)  # met a jour position scollbarr
@@ -155,6 +204,112 @@ def newTab():
     # quand on bouge scollbarr appel a la fonction
     scrollbar.configure(command=scroll_both)
 
+    terminal.configure(yscrollcommand=terminal_scrollbar.set)
+
+    # Terminal shell process
+    terminal_process = [None]
+    command_history = []
+    history_index = [-1]  # Use list to allow modification in nested functions
+    
+    # Append to lists first so get_prompt() can access the indices
+    text_widgets.append(text)
+    line_number_widgets[text] = line_numbers
+    terminal_widgets[text] = terminal
+    filenames.append(None)  # pas de nom au debut
+    
+    current_tab_index = len(text_widgets) - 1
+    
+    def get_prompt():
+        if filenames[current_tab_index]:
+            file_path = filenames[current_tab_index]
+            return f"$ {file_path} "
+        else:
+            return f"$ {os.getcwd()} "
+    
+    terminal.config(state="normal")
+    terminal.insert(END, get_prompt())
+
+    def execute_command(event=None):
+        prompt_text = get_prompt()
+        line_start = terminal.index("end-2c linestart")
+        line_content = terminal.get(line_start, "end-1c")
+        
+        # Extract command after the prompt
+        if prompt_text in line_content:
+            command = line_content.replace(prompt_text, "").strip()
+        else:
+            # Fallback: try to get everything after "$"
+            parts = line_content.split("$ ", 1)
+            command = parts[-1].strip() if len(parts) > 1 else line_content.strip()
+
+        if command:
+            command_history.append(command)
+            history_index[0] = -1  # Reset history index
+            terminal.insert(END, "\n")
+            def run_cmd():
+                try:
+                    result = subprocess.run(command, shell=True, capture_output=True, text=True, timeout=30)
+                    output = result.stdout + result.stderr
+                    terminal.insert(END, output if output else "")
+                except subprocess.TimeoutExpired:
+                    terminal.insert(END, "[Command timed out]\n")
+                except Exception as e:
+                    terminal.insert(END, f"[Error: {e}]\n")
+                terminal.insert(END, get_prompt())
+                terminal.see(END)
+            threading.Thread(target=run_cmd, daemon=True).start()
+        else:
+            terminal.insert(END, "\n" + get_prompt())
+        terminal.see(END)
+        return "break"
+
+    def handle_up_arrow(event=None):
+        """Show previous command from history."""
+        if not command_history:
+            return "break"
+        
+        prompt_text = get_prompt()
+        line_start = terminal.index("end-2c linestart")
+        line_end = terminal.index("end-1c")
+        
+        # Move to next history item
+        if history_index[0] < len(command_history) - 1:
+            history_index[0] += 1
+            command = command_history[-(history_index[0] + 1)]
+            
+            # Replace current line content with history command
+            terminal.delete(line_start, line_end)
+            terminal.insert(line_start, prompt_text + command)
+            terminal.see(END)
+        return "break"
+
+    def handle_down_arrow(event=None):
+        """Show next command from history."""
+        if not command_history:
+            return "break"
+        
+        prompt_text = get_prompt()
+        line_start = terminal.index("end-2c linestart")
+        line_end = terminal.index("end-1c")
+        
+        # Move to previous history item or clear line
+        if history_index[0] > 0:
+            history_index[0] -= 1
+            command = command_history[-(history_index[0] + 1)]
+            terminal.delete(line_start, line_end)
+            terminal.insert(line_start, prompt_text + command)
+        elif history_index[0] == 0:
+            history_index[0] = -1
+            terminal.delete(line_start, line_end)
+            terminal.insert(line_start, prompt_text)
+        
+        terminal.see(END)
+        return "break"
+
+    terminal.bind("<Return>", execute_command)
+    terminal.bind("<Up>", handle_up_arrow)
+    terminal.bind("<Down>", handle_down_arrow)
+
     # "bind -> quand cet evenement arrive sur ce widget, execute cette fonction.
     line_numbers.bind("<MouseWheel>", line_number_mousewheel)  # win / mac
     line_numbers.bind("<Button-4>", line_number_mousewheel)  # linux
@@ -174,9 +329,6 @@ def newTab():
         text.bind(sequence, on_text_change_event, add="+")
 
     notebook.add(onglet)
-    text_widgets.append(text)
-    line_number_widgets[text] = line_numbers
-    filenames.append(None)  # pas de nom au debut
     # va lui mettre le nom en fonction de cette fonction
     update_tab_title(len(text_widgets)-1)
     notebook.select(onglet)
@@ -292,6 +444,7 @@ def saveAs():
         filenames[current_index] = path  # mémorise le nom pour cet onglet
         current_text.edit_modified(False)
         update_tab_title(current_index)
+        update_terminal_prompt(current_text)
         return True
     except Exception as e:
         messagebox.showerror(title="Oops", message=f"Unable to save file: {e}")
@@ -314,6 +467,7 @@ def openFile():
         filenames[current_index] = path
         update_tab_title(current_index)
         update_line_numbers(current_text)
+        update_terminal_prompt(current_text)
     except Exception as e:
         messagebox.showerror("Error", f"Could not open file: {e}")
 
