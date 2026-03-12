@@ -16,3 +16,4 @@ Sprint 2
 
 Jules, Ajout numerotation ligne + scollbarr 2h
 Jules, securisation popup save file 1h
+Jules, auto-indentation 1h

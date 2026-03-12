@@ -1,6 +1,7 @@
 from tkinter import *
 from tkinter import filedialog, messagebox, ttk
 from tkinter import TclError
+import tkinter.font as tkfont
 import json
 from os.path import basename
 
@@ -14,7 +15,7 @@ root = Tk()
 root.tk.call('source', 'Thèmes/Azure-ttk-theme-main/azure.tcl')
 root.tk.call('set_theme', 'light')
 root.geometry("600x400")
-root.title("Python Text Editor")
+root.title("PurCode")
 
 # un widget Notebook, un conteneur capable de gérer des onglets
 notebook = ttk.Notebook(root)
@@ -31,6 +32,9 @@ filenames = []  # chaque onglet a son nom
 syntax_percolators = {}
 # Associe chaque widget Text a sa colonne de numeros de lignes
 line_number_widgets = {}
+
+INDENT_WIDTH = 4 # espace indentation
+
 
 
 def get_current_tab():
@@ -97,6 +101,29 @@ def update_line_numbers(text_widget):
     line_numbers.yview_moveto(first_visible)
 
 
+def auto_indent_on_return(event):
+   
+    text_widget = event.widget # recupere la zone de texte courante
+
+    line_start = text_widget.index("insert linestart") # position debut de la ligne courante (insert -> curseur | linestart -> debut ligne)
+    line_before_cursor = text_widget.get(line_start, "insert") # de debut de ligne à fin : c'est  la ligne avant le saut de ligne
+
+    # Reprend l'indentation actuelle (espaces/tabs en debut de ligne).
+    current_indent = ""
+    for char in line_before_cursor:
+        if char in (" ", "\t"):
+            current_indent += char
+        else:
+            break
+
+    ligne_clean_esp = line_before_cursor.strip()
+    extra_indent = "\t" if ligne_clean_esp.endswith(":") else ""
+
+    text_widget.insert("insert", "\n" + current_indent + extra_indent)
+    return "break"
+
+
+
 def newTab():
     onglet = Frame(notebook)
 
@@ -124,6 +151,11 @@ def newTab():
 
     text = Text(onglet, undo=True, autoseparators=True,
                 maxundo=-1)  # la zone d'edition d'un onglet
+    
+    # Affiche une tabulation comme 4 espaces dans ce widget.
+    text_font = tkfont.Font(font=text.cget("font")) # créer un objet font
+    text.configure(tabs=(text_font.measure(" " * INDENT_WIDTH),)) # calcule la taille en pixel d'une indentation puis donne cette taille à \t
+
     # placer zone de texte dans colonne 1
     text.grid(row=0, column=1, sticky="nsew")
 
@@ -172,6 +204,8 @@ def newTab():
             # update apres l'action
             root.after_idle(lambda: update_line_numbers(tw))
         text.bind(sequence, on_text_change_event, add="+")
+
+    text.bind("<Return>", auto_indent_on_return)
 
     notebook.add(onglet)
     text_widgets.append(text)
