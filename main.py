@@ -107,19 +107,19 @@ def update_terminal_prompt(text_widget):
     if terminal is None:
         return
     
-    # Find the current tab index
+    # Trouver l'indice de l'onglet courant
     current_index, current_text = get_current_tab()
     if current_text != text_widget:
         return
     
-    # Get the last line to remove old prompt
+    # Obtenir la dernière ligne pour remplacer le prompt
     last_line = terminal.get("end-2c linestart", END)
-    if last_line.strip():  # Only if there's content
-        # Find and replace the prompt on the last line
+    if last_line.strip():  # Seulement s'il y a du contenu
+        # Trouver et remplacer le prompt sur la dernière ligne
         line_start = terminal.index("end-2c linestart")
         line_end = terminal.index("end-1c")
         
-        # Get the old prompt and extract just the command part
+        # Obtenir l'ancien prompt et extraire juste la partie commande
         old_content = terminal.get(line_start, line_end)
         
         # Generate new prompt
@@ -129,7 +129,7 @@ def update_terminal_prompt(text_widget):
         else:
             new_prompt = f"$ {os.getcwd()} "
         
-        # Replace old prompt with new one
+        # Remplacer l'ancien prompt par le nouveau
         if "$ " in old_content:
             parts = old_content.split("$ ", 1)
             if len(parts) > 1:
@@ -172,6 +172,10 @@ def newTab():
     # Terminal
     terminal = Text(onglet, background='black', foreground='white', font=('Courier', 10), insertbackground='white')
     terminal.grid(row=1, column=1, sticky="nsew")
+    
+    # Configurer les couleurs du terminal avec des étiquettes
+    terminal.tag_config("prompt", foreground="#00ff00")  # Green for prompts
+    terminal.tag_config("output", foreground="white")    # White for output
 
     scrollbar = ttk.Scrollbar(onglet, orient="vertical")  # créer la scoll-barr
     scrollbar.grid(row=0, column=2, sticky="ns")  # la positionne
@@ -206,12 +210,13 @@ def newTab():
 
     terminal.configure(yscrollcommand=terminal_scrollbar.set)
 
-    # Terminal shell process
+    # Processus du shell du terminal
     terminal_process = [None]
     command_history = []
-    history_index = [-1]  # Use list to allow modification in nested functions
+    history_index = [-1]  # Utiliser une liste pour permettre la modification dans les fonctions imbriquées
+    current_working_directory = [os.getcwd()]  # Tracker du répertoire de travail actuel
     
-    # Append to lists first so get_prompt() can access the indices
+    # Ajouter aux listes en premier pour que get_prompt() puisse accéder aux indices
     text_widgets.append(text)
     line_number_widgets[text] = line_numbers
     terminal_widgets[text] = terminal
@@ -224,42 +229,62 @@ def newTab():
             file_path = filenames[current_tab_index]
             return f"$ {file_path} "
         else:
-            return f"$ {os.getcwd()} "
+            return f"$ {current_working_directory[0]} "
     
     terminal.config(state="normal")
-    terminal.insert(END, get_prompt())
+    terminal.insert(END, get_prompt(), "prompt")
 
     def execute_command(event=None):
         prompt_text = get_prompt()
         line_start = terminal.index("end-2c linestart")
         line_content = terminal.get(line_start, "end-1c")
         
-        # Extract command after the prompt
+        # Extraire la commande après le prompt
         if prompt_text in line_content:
             command = line_content.replace(prompt_text, "").strip()
         else:
-            # Fallback: try to get everything after "$"
+            # Plan B: essayer d'obtenir tout après "$"
             parts = line_content.split("$ ", 1)
             command = parts[-1].strip() if len(parts) > 1 else line_content.strip()
 
         if command:
             command_history.append(command)
-            history_index[0] = -1  # Reset history index
-            terminal.insert(END, "\n")
+            history_index[0] = -1  # Réinitialiser l'indice de l'historique
+            terminal.insert(END, "\n", "output")
             def run_cmd():
                 try:
-                    result = subprocess.run(command, shell=True, capture_output=True, text=True, timeout=30)
-                    output = result.stdout + result.stderr
-                    terminal.insert(END, output if output else "")
+                    # Handle cd command specially
+                    if command.strip().startswith("cd "):
+                        path = command.strip()[3:].strip()
+                        try:
+                            new_path = os.path.expanduser(path)
+                            if not os.path.isabs(new_path):
+                                new_path = os.path.join(current_working_directory[0], new_path)
+                            new_path = os.path.abspath(new_path)
+                            if os.path.isdir(new_path):
+                                current_working_directory[0] = new_path
+                            else:
+                                terminal.insert(END, f"cd: no such file or directory: {path}\n", "output")
+                        except Exception as e:
+                            terminal.insert(END, f"cd: error: {e}\n", "output")
+                    elif command.strip() == "cd":
+                        # cd with no arguments goes to home
+                        current_working_directory[0] = os.path.expanduser("~")
+                    else:
+                        # Execute regular command in current working directory
+                        result = subprocess.run(command, shell=True, capture_output=True, text=True, timeout=30, cwd=current_working_directory[0])
+                        output = result.stdout + result.stderr
+                        terminal.insert(END, output if output else "", "output")
                 except subprocess.TimeoutExpired:
-                    terminal.insert(END, "[Command timed out]\n")
+                    terminal.insert(END, "[Command timed out]\n", "output")
                 except Exception as e:
-                    terminal.insert(END, f"[Error: {e}]\n")
-                terminal.insert(END, get_prompt())
+                    terminal.insert(END, f"[Error: {e}]\n", "output")
+                terminal.insert(END, get_prompt(), "prompt")
                 terminal.see(END)
             threading.Thread(target=run_cmd, daemon=True).start()
         else:
-            terminal.insert(END, "\n" + get_prompt())
+            terminal.insert(END, "\n", "output")
+            terminal.insert(END, get_prompt(), "prompt")
         terminal.see(END)
         return "break"
 
@@ -272,14 +297,15 @@ def newTab():
         line_start = terminal.index("end-2c linestart")
         line_end = terminal.index("end-1c")
         
-        # Move to next history item
+        # Passer à l'élément d'historique suivant
         if history_index[0] < len(command_history) - 1:
             history_index[0] += 1
             command = command_history[-(history_index[0] + 1)]
             
-            # Replace current line content with history command
+            # Remplacer le contenu de la ligne actuelle par la commande d'historique
             terminal.delete(line_start, line_end)
-            terminal.insert(line_start, prompt_text + command)
+            terminal.insert(line_start, prompt_text, "prompt")
+            terminal.insert(END, command, "output")
             terminal.see(END)
         return "break"
 
@@ -292,16 +318,17 @@ def newTab():
         line_start = terminal.index("end-2c linestart")
         line_end = terminal.index("end-1c")
         
-        # Move to previous history item or clear line
+        # Passer à l'élément d'historique précédent ou effacer la ligne
         if history_index[0] > 0:
             history_index[0] -= 1
             command = command_history[-(history_index[0] + 1)]
             terminal.delete(line_start, line_end)
-            terminal.insert(line_start, prompt_text + command)
+            terminal.insert(line_start, prompt_text, "prompt")
+            terminal.insert(END, command, "output")
         elif history_index[0] == 0:
             history_index[0] = -1
             terminal.delete(line_start, line_end)
-            terminal.insert(line_start, prompt_text)
+            terminal.insert(line_start, prompt_text, "prompt")
         
         terminal.see(END)
         return "break"
@@ -309,6 +336,53 @@ def newTab():
     terminal.bind("<Return>", execute_command)
     terminal.bind("<Up>", handle_up_arrow)
     terminal.bind("<Down>", handle_down_arrow)
+    
+    def protect_terminal(event=None):
+        """Empêcher la modification des commandes précédentes et du prompt. Seule la modification après le prompt est autorisée."""
+        line_start = terminal.index("end-2c linestart")
+        cursor_index = terminal.index("insert")
+        
+        # Si le curseur est avant la ligne actuelle, empêcher l'action
+        if terminal.compare(cursor_index, "<", line_start):
+            return "break"
+        
+        # Obtenir le texte du prompt pour déterminer où il finit
+        prompt_text = get_prompt()
+        prompt_end_index = terminal.index(f"{line_start}+{len(prompt_text)}c")
+        
+        # Empêcher la suppression si elle affecterait le prompt
+        if event.keysym == "BackSpace":
+            # BackSpace supprime le caractère avant le curseur
+            # Empêcher si le curseur est au ou avant la fin du prompt
+            if terminal.compare(cursor_index, "<=", prompt_end_index):
+                return "break"
+        elif event.keysym == "Delete":
+            # Supprimer enlève le caractère au curseur
+            # Empêcher si le curseur est avant ou au prompt end
+            if terminal.compare(cursor_index, "<", prompt_end_index):
+                return "break"
+        
+        return None  # Autoriser l'action
+    
+    def prevent_key_edit(event=None):
+        """Empêcher la saisie dans les anciennes lignes - rediriger le curseur à la fin."""
+        line_start = terminal.index("end-2c linestart")
+        cursor_index = terminal.index("insert")
+        
+        # Si on essaie d'éditer avant la ligne actuelle, déplacer le curseur à la fin
+        if terminal.compare(cursor_index, "<", line_start):
+            terminal.mark_set("insert", END)
+            return "break"
+        
+        return None
+    
+    # Bind protection to common editing keys
+    terminal.bind("<BackSpace>", protect_terminal)
+    terminal.bind("<Delete>", protect_terminal)
+    terminal.bind("<Control-h>", protect_terminal)  # Ctrl+H is backspace on some systems
+    
+    # Empêcher la saisie dans les anciennes lignes en redirigeant vers la fin
+    terminal.bind("<KeyPress>", prevent_key_edit, add="+")
 
     # "bind -> quand cet evenement arrive sur ce widget, execute cette fonction.
     line_numbers.bind("<MouseWheel>", line_number_mousewheel)  # win / mac
@@ -785,8 +859,8 @@ editmenu.add_command(label="Replace...",
                      command=open_replace_window, accelerator="Ctrl+H")
 editmenu.add_command(label="Go to Line",
                      command=lambda: not_implemented("Go to Line"))
-# editmenu.add_command(label="Show Completions", command=lambda: not_implemented("Show Completions"))
-# editmenu.add_command(label="Show Call Tip", command=lambda: not_implemented("Show Call Tip"))
+# editmenu.add_command(label="Afficher les complétions", command=lambda: not_implemented("Afficher les complétions"))
+# editmenu.add_command(label="Afficher l'info-bulle d'appel", command=lambda: not_implemented("Afficher l'info-bulle d'appel"))
 menubar.add_cascade(label="Edit", menu=editmenu)
 
 # ----- Format -----
