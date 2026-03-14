@@ -181,6 +181,41 @@ def auto_indent_on_return(event):
     return "break"
 
 
+def enable_auto_close_pairs(text_widget):
+    """Ferme automatiquement (), [], {}, '' et \"\" dans l'editeur."""
+    pairs = {
+        "(": ")",
+        "[": "]",
+        "{": "}",
+        "'": "'",
+        '"': '"',
+    }
+
+    def on_keypress(event): # appelé a chaque touche préssé
+        ouverture = event.char # caractere frappe
+        if ouverture not in pairs:
+            return None
+
+        fermeture = pairs[ouverture]
+
+        # Si du texte est selectionne -> on l'entoure avec la paire.
+        try: # on esseye de lire une selection si elle existe
+            sel_start = text_widget.index("sel.first")
+            sel_end = text_widget.index("sel.last")
+            selected_text = text_widget.get(sel_start, sel_end)
+            text_widget.delete(sel_start, sel_end) # on supprime la selection
+            text_widget.insert(sel_start, ouverture + selected_text + fermeture) # on recréer le texte avec ouverture et fermeture
+            text_widget.mark_set("insert", f"{sel_start}+{len(selected_text) + 2}c") # positionner curseur à la fin (+2 -> les nouveau caracteres integre)
+        except TclError:
+            # Sinon : inserer ouverture fermeture 
+            text_widget.insert("insert", ouverture + fermeture)
+            text_widget.mark_set("insert", "insert-1c") # reculer le curseur d'un pour aller au millieur
+
+        return "break" # bloquer l'insertion du caractere par defaut 
+
+    text_widget.bind("<KeyPress>", on_keypress, add="+")
+
+
 
 def newTab():
     onglet = Frame(notebook)
@@ -464,6 +499,8 @@ def newTab():
 
     # Active le glisser-déposer de sélection dans cet onglet.
     enable_drag_drop(text)
+    # Active la fermeture automatique des paires dans cet onglet.
+    enable_auto_close_pairs(text)
     update_line_numbers(text)  # premiere initialisation
 
 
