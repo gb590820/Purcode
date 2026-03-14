@@ -12,6 +12,9 @@ from idlelib.colorizer import ColorDelegator
 from idlelib.percolator import Percolator
 
 
+# limiter les curseurs trop grands sous Linux/X11.
+os.environ.setdefault("XCURSOR_SIZE", "24")
+
 root = Tk()
 
 root.tk.call('source', 'Thèmes/Azure-ttk-theme-main/azure.tcl')
@@ -155,12 +158,26 @@ def auto_indent_on_return(event):
         if char in (" ", "\t"):
             current_indent += char
         else:
-            break
+            break # si on tombe sur une chaine complete (debut du vrai code)
 
     ligne_clean_esp = line_before_cursor.strip()
-    extra_indent = "\t" if ligne_clean_esp.endswith(":") else ""
+    next_indent = current_indent
 
-    text_widget.insert("insert", "\n" + current_indent + extra_indent)
+    # Si la ligne courante termine logiquement un bloc, on retire 1 niveau.
+    dedent_keywords = {"break", "continue", "return", "pass", "raise"}
+    premier_mot = ligne_clean_esp.split()[0] if ligne_clean_esp else ""
+
+    if premier_mot in dedent_keywords:
+        if next_indent.endswith("\t"):
+            next_indent = next_indent[:-1]
+        elif next_indent.endswith(" " * INDENT_WIDTH):
+            next_indent = next_indent[:-INDENT_WIDTH]
+
+    # Si la ligne ouvre un bloc (:) on ajoute 1 indent.
+    if ligne_clean_esp.endswith(":"):
+        next_indent += "\t"
+
+    text_widget.insert("insert", "\n" + next_indent)
     return "break"
 
 
