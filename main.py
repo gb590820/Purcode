@@ -220,18 +220,34 @@ def enable_auto_close_pairs(text_widget):
 def newTab():
     onglet = Frame(notebook)
 
-    # on utulise grid pour placer des colones
-    # colonne 0 = line_numbers
-    # colonne 1 = text
-    # colonne 2 = scrollbar
+#onglet -> conteneur Tikinter(Frame) : on place à l'interieur avec grid
+#   dans onget à row 0, col 0 --> split_view (PanedWindow vertical)
 
-    onglet.grid_rowconfigure(0, weight=1)  # ligne 0 peut s'etirer en hauteur
-    onglet.grid_rowconfigure(1, weight=1)  # ligne 1 pour le terminal
-    # seule colone  peut s'etuer en largeur
-    onglet.grid_columnconfigure(1, weight=1)
+
+    # Separation verticale redimensionnable a la souris 
+    onglet.grid_rowconfigure(0, weight=1)
+    onglet.grid_columnconfigure(0, weight=1)
+
+    split_view = PanedWindow(onglet, orient=VERTICAL, sashrelief=RAISED, sashwidth=8) # separateur vertical
+    split_view.grid(row=0, column=0, sticky="nsew") # place le separateur
+
+    editor_container = Frame(split_view)
+    terminal_container = Frame(split_view)
+
+    # rendre les deux zones extensibles ( si on grandit la fenetre de l'app)
+    editor_container.grid_rowconfigure(0, weight=1) 
+    editor_container.grid_columnconfigure(1, weight=1)
+
+    terminal_container.grid_rowconfigure(0, weight=1)
+    terminal_container.grid_columnconfigure(0, weight=1)
+
+    split_view.add(editor_container, minsize=120) # ajoute cette zone dans le panelWindow
+    split_view.add(terminal_container, minsize=90)
+
+    
 
     line_numbers = Text(  # création du widget pour les num de ligne
-        onglet,  # créer dans onglet
+        editor_container,  # créer dans la zone editeur
         width=4,
         padx=4,
         takefocus=0,
@@ -243,7 +259,7 @@ def newTab():
     # placer vertical (nord-Sud) a 0 0
     line_numbers.grid(row=0, column=0, sticky="ns")
 
-    text = Text(onglet, undo=True, autoseparators=True,
+    text = Text(editor_container, undo=True, autoseparators=True,
                 maxundo=-1)  # la zone d'edition d'un onglet
     
     # Affiche une tabulation comme 4 espaces dans ce widget.
@@ -254,18 +270,18 @@ def newTab():
     text.grid(row=0, column=1, sticky="nsew")
 
     # Terminal
-    terminal = Text(onglet, background='black', foreground='white', font=('Courier', 10), insertbackground='white')
-    terminal.grid(row=1, column=1, sticky="nsew")
+    terminal = Text(terminal_container, background='black', foreground='white', font=('Courier', 10), insertbackground='white')
+    terminal.grid(row=0, column=0, sticky="nsew")
     
     # Configurer les couleurs du terminal avec des étiquettes
     terminal.tag_config("prompt", foreground="#00ff00")  # Green for prompts
     terminal.tag_config("output", foreground="white")    # White for output
 
-    scrollbar = ttk.Scrollbar(onglet, orient="vertical")  # créer la scoll-barr
+    scrollbar = ttk.Scrollbar(editor_container, orient="vertical")  # créer la scoll-barr
     scrollbar.grid(row=0, column=2, sticky="ns")  # la positionne
 
-    terminal_scrollbar = ttk.Scrollbar(onglet, orient="vertical", command=terminal.yview)
-    terminal_scrollbar.grid(row=1, column=2, sticky="ns")
+    terminal_scrollbar = ttk.Scrollbar(terminal_container, orient="vertical", command=terminal.yview)
+    terminal_scrollbar.grid(row=0, column=1, sticky="ns")
 
     def sync_scroll(first, last):  # appelé quand le texte se deplace
         scrollbar.set(first, last)  # met a jour position scollbarr
