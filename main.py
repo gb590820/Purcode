@@ -1,6 +1,7 @@
 from tkinter import *
 from tkinter import filedialog, messagebox, ttk
 from tkinter import TclError
+import tkinter.font as tkfont
 import json
 from os.path import basename
 import subprocess
@@ -11,12 +12,15 @@ from idlelib.colorizer import ColorDelegator
 from idlelib.percolator import Percolator
 
 
+# limiter les curseurs trop grands sous Linux/X11.
+os.environ.setdefault("XCURSOR_SIZE", "24")
+
 root = Tk()
 
 root.tk.call('source', 'Thèmes/Azure-ttk-theme-main/azure.tcl')
 root.tk.call('set_theme', 'light')
 root.geometry("600x400")
-root.title("Python Text Editor")
+root.title("PurCode")
 
 # un widget Notebook, un conteneur capable de gérer des onglets
 notebook = ttk.Notebook(root)
@@ -35,6 +39,9 @@ syntax_percolators = {}
 line_number_widgets = {}
 # Associe chaque widget Text a sa colonne terminal
 terminal_widgets = {}
+
+INDENT_WIDTH = 4 # espace indentation
+
 
 
 def get_current_tab():
@@ -138,21 +145,109 @@ def update_terminal_prompt(text_widget):
                 terminal.insert(line_start, new_prompt + command)
 
 
+def auto_indent_on_return(event):
+   
+    text_widget = event.widget # recupere la zone de texte courante
+
+    line_start = text_widget.index("insert linestart") # position debut de la ligne courante (insert -> curseur | linestart -> debut ligne)
+    line_before_cursor = text_widget.get(line_start, "insert") # de debut de ligne à fin : c'est  la ligne avant le saut de ligne
+
+    # Reprend l'indentation actuelle (espaces/tabs en debut de ligne).
+    current_indent = ""
+    for char in line_before_cursor:
+        if char in (" ", "\t"):
+            current_indent += char
+        else:
+            break # si on tombe sur une chaine complete (debut du vrai code)
+
+    ligne_clean_esp = line_before_cursor.strip()
+    next_indent = current_indent
+
+    # Si la ligne courante termine logiquement un bloc, on retire 1 niveau.
+    dedent_keywords = {"break", "continue", "return", "pass", "raise"}
+    premier_mot = ligne_clean_esp.split()[0] if ligne_clean_esp else ""
+
+    if premier_mot in dedent_keywords:
+        if next_indent.endswith("\t"):
+            next_indent = next_indent[:-1]
+        elif next_indent.endswith(" " * INDENT_WIDTH):
+            next_indent = next_indent[:-INDENT_WIDTH]
+
+    # Si la ligne ouvre un bloc (:) on ajoute 1 indent.
+    if ligne_clean_esp.endswith(":"):
+        next_indent += "\t"
+
+    text_widget.insert("insert", "\n" + next_indent)
+    return "break"
+
+
+def enable_auto_close_pairs(text_widget):
+    """Ferme automatiquement (), [], {}, '' et \"\" dans l'editeur."""
+    pairs = {
+        "(": ")",
+        "[": "]",
+        "{": "}",
+        "'": "'",
+        '"': '"',
+    }
+
+    def on_keypress(event): # appelé a chaque touche préssé
+        ouverture = event.char # caractere frappe
+        if ouverture not in pairs:
+            return None
+
+        fermeture = pairs[ouverture]
+
+        # Si du texte est selectionne -> on l'entoure avec la paire.
+        try: # on esseye de lire une selection si elle existe
+            sel_start = text_widget.index("sel.first")
+            sel_end = text_widget.index("sel.last")
+            selected_text = text_widget.get(sel_start, sel_end)
+            text_widget.delete(sel_start, sel_end) # on supprime la selection
+            text_widget.insert(sel_start, ouverture + selected_text + fermeture) # on recréer le texte avec ouverture et fermeture
+            text_widget.mark_set("insert", f"{sel_start}+{len(selected_text) + 2}c") # positionner curseur à la fin (+2 -> les nouveau caracteres integre)
+        except TclError:
+            # Sinon : inserer ouverture fermeture 
+            text_widget.insert("insert", ouverture + fermeture)
+            text_widget.mark_set("insert", "insert-1c") # reculer le curseur d'un pour aller au millieur
+
+        return "break" # bloquer l'insertion du caractere par defaut 
+
+    text_widget.bind("<KeyPress>", on_keypress, add="+")
+
+
+
 def newTab():
     onglet = Frame(notebook)
 
-    # on utulise grid pour placer des colones
-    # colonne 0 = line_numbers
-    # colonne 1 = text
-    # colonne 2 = scrollbar
+#onglet -> conteneur Tikinter(Frame) : on place à l'interieur avec grid
+#   dans onget à row 0, col 0 --> split_view (PanedWindow vertical)
 
-    onglet.grid_rowconfigure(0, weight=1)  # ligne 0 peut s'etirer en hauteur
-    onglet.grid_rowconfigure(1, weight=1)  # ligne 1 pour le terminal
-    # seule colone  peut s'etuer en largeur
-    onglet.grid_columnconfigure(1, weight=1)
+
+    # Separation verticale redimensionnable a la souris 
+    onglet.grid_rowconfigure(0, weight=1)
+    onglet.grid_columnconfigure(0, weight=1)
+
+    split_view = PanedWindow(onglet, orient=VERTICAL, sashrelief=RAISED, sashwidth=8) # separateur vertical
+    split_view.grid(row=0, column=0, sticky="nsew") # place le separateur
+
+    editor_container = Frame(split_view)
+    terminal_container = Frame(split_view)
+
+    # rendre les deux zones extensibles ( si on grandit la fenetre de l'app)
+    editor_container.grid_rowconfigure(0, weight=1) 
+    editor_container.grid_columnconfigure(1, weight=1)
+
+    terminal_container.grid_rowconfigure(0, weight=1)
+    terminal_container.grid_columnconfigure(0, weight=1)
+
+    split_view.add(editor_container, minsize=120) # ajoute cette zone dans le panelWindow
+    split_view.add(terminal_container, minsize=90)
+
+    
 
     line_numbers = Text(  # création du widget pour les num de ligne
-        onglet,  # créer dans onglet
+        editor_container,  # créer dans la zone editeur
         width=4,
         padx=4,
         takefocus=0,
@@ -164,24 +259,29 @@ def newTab():
     # placer vertical (nord-Sud) a 0 0
     line_numbers.grid(row=0, column=0, sticky="ns")
 
-    text = Text(onglet, undo=True, autoseparators=True,
+    text = Text(editor_container, undo=True, autoseparators=True,
                 maxundo=-1)  # la zone d'edition d'un onglet
+    
+    # Affiche une tabulation comme 4 espaces dans ce widget.
+    text_font = tkfont.Font(font=text.cget("font")) # créer un objet font
+    text.configure(tabs=(text_font.measure(" " * INDENT_WIDTH),)) # calcule la taille en pixel d'une indentation puis donne cette taille à \t
+
     # placer zone de texte dans colonne 1
     text.grid(row=0, column=1, sticky="nsew")
 
     # Terminal
-    terminal = Text(onglet, background='black', foreground='white', font=('Courier', 10), insertbackground='white')
-    terminal.grid(row=1, column=1, sticky="nsew")
+    terminal = Text(terminal_container, background='black', foreground='white', font=('Courier', 10), insertbackground='white')
+    terminal.grid(row=0, column=0, sticky="nsew")
     
     # Configurer les couleurs du terminal avec des étiquettes
     terminal.tag_config("prompt", foreground="#00ff00")  # Green for prompts
     terminal.tag_config("output", foreground="white")    # White for output
 
-    scrollbar = ttk.Scrollbar(onglet, orient="vertical")  # créer la scoll-barr
+    scrollbar = ttk.Scrollbar(editor_container, orient="vertical")  # créer la scoll-barr
     scrollbar.grid(row=0, column=2, sticky="ns")  # la positionne
 
-    terminal_scrollbar = ttk.Scrollbar(onglet, orient="vertical", command=terminal.yview)
-    terminal_scrollbar.grid(row=1, column=2, sticky="ns")
+    terminal_scrollbar = ttk.Scrollbar(terminal_container, orient="vertical", command=terminal.yview)
+    terminal_scrollbar.grid(row=0, column=1, sticky="ns")
 
     def sync_scroll(first, last):  # appelé quand le texte se deplace
         scrollbar.set(first, last)  # met a jour position scollbarr
@@ -402,6 +502,8 @@ def newTab():
             root.after_idle(lambda: update_line_numbers(tw))
         text.bind(sequence, on_text_change_event, add="+")
 
+    text.bind("<Return>", auto_indent_on_return)
+
     notebook.add(onglet)
     # va lui mettre le nom en fonction de cette fonction
     update_tab_title(len(text_widgets)-1)
@@ -413,6 +515,8 @@ def newTab():
 
     # Active le glisser-déposer de sélection dans cet onglet.
     enable_drag_drop(text)
+    # Active la fermeture automatique des paires dans cet onglet.
+    enable_auto_close_pairs(text)
     update_line_numbers(text)  # premiere initialisation
 
 
