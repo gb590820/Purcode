@@ -40,6 +40,8 @@ line_number_widgets = {}
 # Associe chaque widget Text a sa colonne terminal
 terminal_widgets = {}
 
+current_background = ""
+
 INDENT_WIDTH = 4 # espace indentation
 
 
@@ -60,6 +62,11 @@ def update_tab_title(index):
         title = f"Sans Nom {index+1}"
     notebook.tab(index, text=title)
 
+def remove_background(text_widget, colorizer):
+    current_bg = text_widget.cget("background")
+
+    for tag_name in colorizer.tagdefs:
+        colorizer.tagdefs[tag_name]["background"] = current_bg
 
 def enable_syntax_highlighting(text_widget):
     """Active la coloration syntaxique IDLE sur un widget Text."""
@@ -68,10 +75,13 @@ def enable_syntax_highlighting(text_widget):
 
     # 1) Percolator intercepte les insert/delete du widget Text.
     percolator = Percolator(text_widget)
-
+    
     # 2) ColorDelegator analyse le texte Python (keyword, string, comment, ...).
     colorizer = ColorDelegator()
     # ColorDelegator marque une zone modifiée (tag TODO), puis recolore cette zone et son contexte syntaxique.
+    
+    # On retire le fond par défaut pour le remplacer par celui appliqué par le thème
+    remove_background(text_widget, colorizer)
 
     # 3) Branche le colorizer dans la chaîne d'interception.
     #    quand on tape du texte (Text.insert) -> interception
@@ -79,6 +89,12 @@ def enable_syntax_highlighting(text_widget):
 
     # 4) On mémorise le percolator pour cet onglet.
     syntax_percolators[text_widget] = percolator
+
+def disable_syntax_highlighting():
+    """desactive la coloration syntaxique IDLE sur un widget Text."""
+    for text in syntax_percolators :
+        syntax_percolators[text].close()
+    syntax_percolators.clear()
 
 
 def update_line_numbers(text_widget):
@@ -256,6 +272,7 @@ def newTab():
         foreground="#666666",
         state="disabled",  # lecture seule
     )
+
     # placer vertical (nord-Sud) a 0 0
     line_numbers.grid(row=0, column=0, sticky="ns")
 
@@ -865,11 +882,21 @@ def enable_drag_drop(text_widget):
     text_widget.bind("<B1-Motion>", on_mouse_move)
     text_widget.bind("<ButtonRelease-1>", on_mouse_release)
 
-def theme_switch(theme):
-    root.tk.call('set_theme', theme)
 
 def theme_switch(theme):
+    disable_syntax_highlighting()
     root.tk.call('set_theme', theme)
+    if theme == "dark" :
+        current_background = "#333333"
+
+    if theme == "light" :
+        current_background = "#f0f0f0"
+
+
+    for text in text_widgets :
+        enable_syntax_highlighting(text)
+        line_number_widgets[text].config(bg=current_background)
+
 
 
 def open_theme_window():
