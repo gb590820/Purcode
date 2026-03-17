@@ -912,7 +912,14 @@ def open_theme_window():
 
 
 def background_color_switch(color):
-    root.tk_setPalette(color)
+
+    disable_syntax_highlighting()
+    root.tk.call('set_background', color)
+
+    for text in text_widgets :
+        enable_syntax_highlighting(text)
+        line_number_widgets[text].config(bg=color)
+
 
 def open_colors_window():
     new_theme_window = Toplevel(root)
@@ -921,13 +928,17 @@ def open_colors_window():
     new_theme_window.resizable(False, False)
 
     button_red = ttk.Button(new_theme_window, text="Rouge",
-                            command=lambda: background_color_switch('red')).pack(pady=5)
+                            command=lambda: background_color_switch(colors["red"])).pack(pady=5)
     button_blue = ttk.Button(new_theme_window, text="Bleu",
-                             command=lambda: background_color_switch('blue')).pack(pady=5)
+                             command=lambda: background_color_switch(colors["blue"])).pack(pady=5)
 
 
 def text_color_switch(color):
+    disable_syntax_highlighting()
     root.tk.call('set_text', color)
+
+    for text in text_widgets :
+        enable_syntax_highlighting(text)
 
 def open_text_colors_window():
     new_theme_window = Toplevel(root)

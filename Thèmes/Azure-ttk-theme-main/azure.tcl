@@ -107,3 +107,25 @@ proc set_text {mode} {
 	
 	 
 }
+
+# la methode que j'ai rajouter pour changer la couleur du fond:
+proc set_background {mode} {
+
+        ttk::style configure . \
+            -background $mode \
+            -insertcolor $mode 
+
+        tk_setPalette background [ttk::style lookup . -background] \
+            foreground [ttk::style lookup . -foreground] \
+            highlightColor [ttk::style lookup . -focuscolor] \
+            selectForeground [ttk::style lookup . -selectforeground] \
+            activeForeground [ttk::style lookup . -selectforeground]
+
+
+
+        option add *font [ttk::style lookup . -font]
+        option add *Menu.selectcolor $mode
+    
+	
+	 
+}
