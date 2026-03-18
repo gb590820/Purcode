@@ -981,16 +981,16 @@ def open_macros_window():
     new_macro_window.geometry("600x400")
     new_macro_window.resizable(False, False)
 
-    Label(new_macro_window, text="Racourcis à rajouter: ").pack(pady=10)
-    entree_utilisateur_racouricis = Entry(new_macro_window, width=35)
-    entree_utilisateur_racouricis.pack(pady=5)
+    Label(new_macro_window, text="raccourcis à rajouter: ").pack(pady=10)
+    entree_utilisateur_raccourcis = Entry(new_macro_window, width=35)
+    entree_utilisateur_raccourcis.pack(pady=5)
 
-    Label(new_macro_window, text="nom du racourcis: ").pack(pady=10)
+    Label(new_macro_window, text="nom du raccourcis: ").pack(pady=10)
     entree_utilisateur_nom_racouricis = Entry(new_macro_window, width=35)
     entree_utilisateur_nom_racouricis.pack(pady=5)
 
     button_remplacer = ttk.Button(
-        new_macro_window, text="Ajouter", command=lambda: set_macros(entree_utilisateur_racouricis.get(), entree_utilisateur_nom_racouricis.get())).pack(pady=5)
+        new_macro_window, text="Ajouter", command=lambda: set_macros(entree_utilisateur_raccourcis.get(), entree_utilisateur_nom_racouricis.get())).pack(pady=5)
 
 
 def macros(text):
