@@ -39,6 +39,8 @@ syntax_percolators = {}
 line_number_widgets = {}
 # Associe chaque widget Text a sa colonne terminal
 terminal_widgets = {}
+# Associe chaque widget Text à son répertoire de travail courant
+working_directories = {}
 
 current_background = ""
 
@@ -337,6 +339,7 @@ def newTab():
     text_widgets.append(text)
     line_number_widgets[text] = line_numbers
     terminal_widgets[text] = terminal
+    working_directories[text] = os.getcwd()  # Tracker du répertoire de travail actuel
     filenames.append(None)  # pas de nom au debut
     
     current_tab_index = len(text_widgets) - 1
@@ -376,20 +379,20 @@ def newTab():
                         try:
                             new_path = os.path.expanduser(path)
                             if not os.path.isabs(new_path):
-                                new_path = os.path.join(current_working_directory[0], new_path)
+                                new_path = os.path.join(working_directories.get(text, os.getcwd()), new_path)
                             new_path = os.path.abspath(new_path)
                             if os.path.isdir(new_path):
-                                current_working_directory[0] = new_path
+                                working_directories[text] = new_path
                             else:
                                 terminal.insert(END, f"cd: no such file or directory: {path}\n", "output")
                         except Exception as e:
                             terminal.insert(END, f"cd: error: {e}\n", "output")
                     elif command.strip() == "cd":
                         # cd with no arguments goes to home
-                        current_working_directory[0] = os.path.expanduser("~")
+                        working_directories[text] = os.path.expanduser("~")
                     else:
                         # Execute regular command in current working directory
-                        result = subprocess.run(command, shell=True, capture_output=True, text=True, timeout=30, cwd=current_working_directory[0])
+                        result = subprocess.run(command, shell=True, capture_output=True, text=True, timeout=30, cwd=working_directories.get(text, os.getcwd()))
                         output = result.stdout + result.stderr
                         terminal.insert(END, output if output else "", "output")
                 except subprocess.TimeoutExpired:
@@ -883,6 +886,81 @@ def enable_drag_drop(text_widget):
     text_widget.bind("<ButtonRelease-1>", on_mouse_release)
 
 
+def run_code():
+    """Exécute le code Python de l'onglet courant dans le terminal intégré."""
+    current_index, current_text = get_current_tab()
+    if current_text is None:
+        return
+    
+    terminal = terminal_widgets.get(current_text)
+    if terminal is None:
+        return
+    
+    filename = filenames[current_index]
+    
+    # Si le fichier n'a pas été sauvegardé, on le sauvegarde d'abord
+    if filename is None:
+        if not saveAs():
+            return
+        filename = filenames[current_index]
+    
+    # Créer la commande pour exécuter le fichier Python
+    command = f"python3 {filename}"
+    
+    # Ajouter la commande au terminal et l'exécuter
+    terminal.config(state="normal")
+    
+    # Obtenir le prompt courant
+    prompt_text = f"$ {working_directories.get(current_text, os.getcwd())} "
+    if filename:
+        prompt_text = f"$ {filename} "
+    
+    # Insérer le prompt et la commande
+    terminal.insert(END, prompt_text, "prompt")
+    terminal.insert(END, command, "output")
+    terminal.insert(END, "\n")
+    
+    # Récupérer les informations nécessaires
+    line_start = terminal.index("end-2c linestart")
+    
+    # Exécuter la commande
+    terminal.config(state="normal")
+    
+    # Simuler l'exécution en appelant execute_command
+    import subprocess
+    import threading
+    
+    def run_cmd():
+        try:
+            result = subprocess.run(
+                command,
+                shell=True,
+                cwd=working_directories.get(current_text, os.getcwd()),
+                capture_output=True,
+                text=True
+            )
+            
+            terminal.config(state="normal")
+            if result.stdout:
+                terminal.insert(END, result.stdout, "output")
+            if result.stderr:
+                terminal.insert(END, result.stderr, "output")
+            
+            # Ajouter un nouveau prompt à la fin
+            terminal.insert(END, f"\n{prompt_text}", "prompt")
+            terminal.config(state="normal")
+            terminal.see(END)
+        except Exception as e:
+            terminal.config(state="normal")
+            terminal.insert(END, f"Erreur: {str(e)}\n", "output")
+            terminal.insert(END, f"\n{prompt_text}", "prompt")
+            terminal.see(END)
+    
+    thread = threading.Thread(target=run_cmd, daemon=True)
+    thread.start()
+    terminal.see(END)
+
+
 def theme_switch(theme):
     disable_syntax_highlighting()
     root.tk.call('set_theme', theme)
@@ -1023,6 +1101,8 @@ menubar.add_cascade(label="Format", menu=formatmenu)
 runmenu = Menu(menubar, tearoff=0)
 runmenu.add_command(label="Run Module",
                     command=lambda: not_implemented("Run Module"))
+runmenu.add_command(label="Run code",
+                    command=run_code)
 # runmenu.add_command(label="Check Module", command=lambda: not_implemented("Check Module"))
 # runmenu.add_command(label="Python Shell", command=lambda: not_implemented("Python Shell"))
 menubar.add_cascade(label="Run", menu=runmenu)
