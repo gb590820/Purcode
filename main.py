@@ -7,6 +7,9 @@ from os.path import basename
 import subprocess
 import threading
 import os
+import tkinter as tk
+import keyboard
+
 
 from idlelib.colorizer import ColorDelegator
 from idlelib.percolator import Percolator
@@ -21,6 +24,24 @@ root.tk.call('source', 'Thèmes/Azure-ttk-theme-main/azure.tcl')
 root.tk.call('set_theme', 'light')
 root.geometry("600x400")
 root.title("PurCode")
+
+
+def create_widget(parent, widget_type, **options):
+    return widget_type(parent, **options)
+
+
+button_frame = create_widget(
+    root, tk.Frame,
+    bg='grey', bd=3, cursor='hand2',
+    height=30, width=200,
+    highlightcolor='red',
+    highlightbackground='black',
+    highlightthickness=2,
+    relief=tk.RAISED,
+    
+)
+
+button_frame.pack(expand=True, fill='both')
 
 # un widget Notebook, un conteneur capable de gérer des onglets
 notebook = ttk.Notebook(root)
@@ -62,11 +83,13 @@ def update_tab_title(index):
         title = f"Sans Nom {index+1}"
     notebook.tab(index, text=title)
 
+
 def remove_background(text_widget, colorizer):
     current_bg = text_widget.cget("background")
 
     for tag_name in colorizer.tagdefs:
         colorizer.tagdefs[tag_name]["background"] = current_bg
+
 
 def enable_syntax_highlighting(text_widget):
     """Active la coloration syntaxique IDLE sur un widget Text."""
@@ -89,6 +112,7 @@ def enable_syntax_highlighting(text_widget):
 
     # 4) On mémorise le percolator pour cet onglet.
     syntax_percolators[text_widget] = percolator
+
 
 def disable_syntax_highlighting():
     """desactive la coloration syntaxique IDLE sur un widget Text."""
@@ -230,7 +254,6 @@ def enable_auto_close_pairs(text_widget):
         return "break" # bloquer l'insertion du caractere par defaut 
 
     text_widget.bind("<KeyPress>", on_keypress, add="+")
-
 
 
 def newTab():
@@ -898,7 +921,6 @@ def theme_switch(theme):
         line_number_widgets[text].config(bg=current_background)
 
 
-
 def open_theme_window():
     new_theme_window = Toplevel(root)
     new_theme_window.title("theme")
@@ -940,6 +962,7 @@ def text_color_switch(color):
     for text in text_widgets :
         enable_syntax_highlighting(text)
 
+
 def open_text_colors_window():
     new_theme_window = Toplevel(root)
     new_theme_window.title("text color")
@@ -951,6 +974,36 @@ def open_text_colors_window():
     button_blue = ttk.Button(new_theme_window, text="Bleu",
                              command=lambda: text_color_switch(colors["blue"])).pack(pady=5)
 
+
+def open_macros_window():
+    new_macro_window = Toplevel(root)
+    new_macro_window.title("Macros")
+    new_macro_window.geometry("600x400")
+    new_macro_window.resizable(False, False)
+
+    Label(new_macro_window, text="Racourcis à rajouter: ").pack(pady=10)
+    entree_utilisateur_racouricis = Entry(new_macro_window, width=35)
+    entree_utilisateur_racouricis.pack(pady=5)
+
+    Label(new_macro_window, text="nom du racourcis: ").pack(pady=10)
+    entree_utilisateur_nom_racouricis = Entry(new_macro_window, width=35)
+    entree_utilisateur_nom_racouricis.pack(pady=5)
+
+    button_remplacer = ttk.Button(
+        new_macro_window, text="Ajouter", command=lambda: set_macros(entree_utilisateur_racouricis.get(), entree_utilisateur_nom_racouricis.get())).pack(pady=5)
+
+
+def macros(text):
+    get_current_tab()[1].focus_set()
+    keyboard.press_and_release(text)
+
+
+def set_macros(str, name):
+    bouton = ttk.Button (button_frame, text=name, command=lambda: (macros(str))
+    )
+    bouton.pack(side=tk.LEFT)
+
+    
 # Menu simple
 
 
@@ -983,6 +1036,7 @@ menubar.add_cascade(label="File", menu=filemenu)
 editmenu = Menu(menubar, tearoff=0)
 editmenu.add_command(label="Search", command=open_search_window)
 editmenu.add_command(label="Replace", command=open_replace_window)
+editmenu.add_command(label="Macros", command=open_macros_window)
 # editmenu.add_command(label="Undo", command=text.edit_undo)
 
 
@@ -1056,6 +1110,10 @@ persomenu.add_command(label="text color", command=open_text_colors_window)
 menubar.add_cascade(label="Personnalisation", menu=persomenu)
 
 root.config(menu=menubar)
+
+# ----- Macros -----
+
+
 
 
 # boutton 2 c'est le clique molette
