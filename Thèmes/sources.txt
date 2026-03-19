@@ -1,0 +1,3 @@
+On pourra éventuellement télécharger des thèmes custom, on pourra mettre la source de ces thèmes ici : 
+
+theme azure : https://github.com/rdbende/Azure-ttk-theme?tab=readme-ov-file
