@@ -82,7 +82,7 @@ def close_tab_click(event):
     if not bbox:
         return  
 
-    tab_x, width, height = bbox
+    tab_x, tab_y, width, height = bbox
 
     rel_x = x - tab_x
 
@@ -597,7 +597,7 @@ def close_current_tab(tab_index=None):
         # pour voir quel onglet c'est on va dessus
         notebook.select(current_index)
         answer = messagebox.askyesnocancel(
-            "Sauvegarder ?", f"Voulez-vous sauvegarder les modifications de l'onglet {notebook.tab(current_index, 'text')} avant de quitter ?")
+            "Sauvegarder ?", f"Voulez-vous sauvegarder les modifications de l'onglet {notebook.tab(current_index, 'text')[:-2]} avant de quitter ?")
         if answer:  # Oui
             if not saveFile():
                 return False
