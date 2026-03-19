@@ -1,5 +1,5 @@
 from tkinter import *
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, messagebox, simpledialog, ttk
 from tkinter import TclError
 import tkinter.font as tkfont
 import json
@@ -779,6 +779,33 @@ def replace_text(pattern, replacement):
     update_line_numbers(text_widget)  # modification probable donc recalcul
 
 
+def go_to_line_action(event=None):
+    """Déplace le curseur vers le numéro de ligne demandé."""
+    _, current_text = get_current_tab()
+    if current_text is None:
+        return "break"
+
+    total_lines = int(current_text.index("end-1c").split(".")[0])
+    line_number = simpledialog.askinteger(
+        "Go to Line",
+        f"Aller à la ligne (1-{total_lines}) :",
+        parent=root,
+        minvalue=1,
+        maxvalue=total_lines,
+    )
+
+    if line_number is None:
+        return "break"
+    
+    # format ligne.colonne. 
+    target_index = f"{line_number}.0"
+    current_text.mark_set("insert", target_index) # placer le curseur à la ligne voulu
+    current_text.tag_remove("sel", "1.0", END) # supprimer le surlignement si on en a 
+    current_text.see(target_index) # faire defiler l'editeur à la ligne voulu pour qu'on le voit 
+    current_text.focus_set()
+    return "break"
+
+
 def undo_action():
     _, current_text = get_current_tab()
     if current_text is None:
@@ -1082,7 +1109,7 @@ editmenu.add_command(
 editmenu.add_command(label="Replace...",
                      command=open_replace_window, accelerator="Ctrl+H")
 editmenu.add_command(label="Go to Line",
-                     command=lambda: not_implemented("Go to Line"))
+                     command=go_to_line_action, accelerator="Ctrl+G")
 # editmenu.add_command(label="Afficher les complétions", command=lambda: not_implemented("Afficher les complétions"))
 # editmenu.add_command(label="Afficher l'info-bulle d'appel", command=lambda: not_implemented("Afficher l'info-bulle d'appel"))
 menubar.add_cascade(label="Edit", menu=editmenu)
@@ -1152,6 +1179,7 @@ root.bind("<Control-S>", lambda event: saveAs())
 root.bind("<Control-o>", lambda event: openFile())
 root.bind("<Control-f>", lambda event: open_search_window())
 root.bind("<Control-h>", lambda event: open_replace_window())
+root.bind("<Control-g>", go_to_line_action)
 root.bind("<Control-z>", lambda event: undo_action())
 root.bind("<Control-y>", lambda event: redo_action())
 root.bind("<Control-a>", lambda event: select_all_action())
