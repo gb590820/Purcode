@@ -671,13 +671,13 @@ def openFile():
 
 
 def showAbout():
-    messagebox.showinfo("About", "Mini Python Text Editor\n By team 3")
+    messagebox.showinfo("About", "Purcode a Python Text Editor\n By team 3")
 
 
 def open_search_window():
     new_search_window = Toplevel(root)
     new_search_window.title("Search")
-    new_search_window.geometry("600x400")
+    new_search_window.geometry("300x160")
     new_search_window.resizable(True, True)
 
     Label(new_search_window, text="Texte à rechercher: ").pack(pady=10)
@@ -702,7 +702,7 @@ def open_search_window():
 def open_replace_window():
     new_replace_window = Toplevel(root)
     new_replace_window.title("Replace")
-    new_replace_window.geometry("600x400")
+    new_replace_window.geometry("300x200")
     new_replace_window.resizable(True, True)
 
     Label(new_replace_window, text="Texte à remplacer: ").pack(pady=10)
@@ -980,7 +980,7 @@ def theme_switch(theme):
 def open_theme_window():
     new_theme_window = Toplevel(root)
     new_theme_window.title("theme")
-    new_theme_window.geometry("600x400")
+    new_theme_window.geometry("300x150")
     new_theme_window.resizable(False, False)
 
     button_light_theme = ttk.Button(
@@ -1002,7 +1002,7 @@ def background_color_switch(color):
 def open_colors_window():
     new_theme_window = Toplevel(root)
     new_theme_window.title("background color")
-    new_theme_window.geometry("600x400")
+    new_theme_window.geometry("300x150")
     new_theme_window.resizable(False, False)
 
     button_red = ttk.Button(new_theme_window, text="Rouge",
@@ -1021,7 +1021,7 @@ def text_color_switch(color):
 def open_text_colors_window():
     new_theme_window = Toplevel(root)
     new_theme_window.title("text color")
-    new_theme_window.geometry("600x400")
+    new_theme_window.geometry("300x150")
     new_theme_window.resizable(False, False)
 
     button_red = ttk.Button(new_theme_window, text="Rouge",
