@@ -854,6 +854,77 @@ def select_all_action():
     return "break"
 
 
+def _get_selected_region_bounds(text_widget):
+    """Retourne les bornes de region a traiter (selection ou ligne courante)."""
+    try:
+        start = text_widget.index("sel.first linestart")
+        end = text_widget.index("sel.last") # position fin de selec
+        if not end:
+            raise TclError("empty selection end index")
+
+        has_selection = True
+        end = text_widget.index(f"{end} lineend") # aller en fin de ligne
+    except TclError:
+        start = text_widget.index("insert linestart")
+        end = text_widget.index("insert lineend") # si pas de selection prend la fin de ligne
+        has_selection = False
+
+    return start, end, has_selection
+
+
+def _replace_region_and_restore_selection(text_widget, start, end, new_text, keep_selection):
+    """Remplace une region et restaure la selection si necessaire."""
+    text_widget.edit_separator() # ce remplacement sera une seule action Ctrl+Z
+    text_widget.delete(start, end) # delete tt entre start et end
+    text_widget.insert(start, new_text) #  insert le new text
+    new_end = text_widget.index(f"{start}+{len(new_text)}c")
+
+    text_widget.tag_remove("sel", "1.0", END) # enlever la selection 
+    if keep_selection:
+        text_widget.tag_add("sel", start, new_end) # la garder
+
+
+def indent_region(event=None):
+    _, current_text = get_current_tab()
+    if current_text is None:
+        return "break"
+
+    start, end, has_selection = _get_selected_region_bounds(current_text)
+    region_text = current_text.get(start, end)
+    indent_unit = "\t"
+
+    indented_text = "\n".join(indent_unit + line for line in region_text.split("\n"))
+    _replace_region_and_restore_selection(current_text, start, end, indented_text, has_selection)
+
+    current_text.focus_set()
+    current_text.see(start)
+    return "break"
+
+
+def dedent_region(event=None):
+    _, current_text = get_current_tab()
+    if current_text is None:
+        return "break"
+
+    start, end, has_selection = _get_selected_region_bounds(current_text)
+    region_text = current_text.get(start, end)
+
+    def remove_one_indent(line):
+        if line.startswith("\t"):
+            return line[1:]
+        if line.startswith(" " * INDENT_WIDTH):
+            return line[INDENT_WIDTH:]
+        return line
+
+    dedented_text = "\n".join(remove_one_indent(line) for line in region_text.split("\n"))
+    _replace_region_and_restore_selection(current_text, start, end, dedented_text, has_selection)
+
+    current_text.focus_set()
+    current_text.see(start)
+    update_line_numbers(current_text)
+    return "break"
+
+
 def enable_drag_drop(text_widget):
     """Activer le glisser-déposer pour le texte sélectionné"""
     # on mémorise l'état de départ et la sélection
@@ -1119,9 +1190,9 @@ formatmenu = Menu(menubar, tearoff=0)
 formatmenu.add_command(label="Format Paragraph",
                        command=lambda: not_implemented("Format Paragraph"))
 formatmenu.add_command(label="Indent Region",
-                       command=lambda: not_implemented("Indent Region"))
+                       command=indent_region, accelerator='Ctrl+]')
 formatmenu.add_command(label="Dedent Region",
-                       command=lambda: not_implemented("Dedent Region"))
+                       command=dedent_region, accelerator="Ctrl+[")
 formatmenu.add_command(label="Comment Out Region",
                        command=lambda: not_implemented("Comment Out Region"))
 formatmenu.add_command(label="Uncomment Region",
@@ -1182,6 +1253,8 @@ root.bind("<Control-h>", lambda event: open_replace_window())
 root.bind("<Control-g>", go_to_line_action)
 root.bind("<Control-z>", lambda event: undo_action())
 root.bind("<Control-y>", lambda event: redo_action())
+root.bind("<Control-bracketright>", indent_region)
+root.bind("<Control-bracketleft>", dedent_region)
 root.bind("<Control-a>", lambda event: select_all_action())
 root.bind("<Control-w>", lambda event: close_current_tab())
 
