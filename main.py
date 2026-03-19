@@ -278,7 +278,7 @@ def newTab():
     # placer vertical (nord-Sud) a 0 0
     line_numbers.grid(row=0, column=0, sticky="ns")
 
-    text = Text(editor_container, undo=True, autoseparators=True,
+    text = Text(editor_container, undo=True, autoseparators=False, # on gere nous meme les bloc pour pas interferer avec le colorateur syntaxique
                 maxundo=-1)  # la zone d'edition d'un onglet
     
     # Affiche une tabulation comme 4 espaces dans ce widget.
@@ -518,9 +518,17 @@ def newTab():
 
     for sequence in ("<<Paste>>", "<<Cut>>", "<<Undo>>", "<<Redo>>", "<Return>", "<BackSpace>", "<Delete>"):
         def on_text_change_event(event, tw=text):
-            # update apres l'action
+            # update apres l'action + ajouter un séparateur d'undo
             root.after_idle(lambda: update_line_numbers(tw))
+            root.after_idle(lambda: tw.edit_separator())
         text.bind(sequence, on_text_change_event, add="+")
+    
+    # Ajouter un séparateur après chaque frappe de caractère pour bien délimiter les actions
+    def on_char_input(event):
+        # Ajouter un séparateur après l'insertion du caractère
+        root.after_idle(lambda: text.edit_separator())
+    
+    text.bind("<KeyPress>", on_char_input, add="+")
 
     text.bind("<Return>", auto_indent_on_return)
 
@@ -1059,10 +1067,6 @@ menubar.add_cascade(label="File", menu=filemenu)
 
 # ----- Edit -----
 editmenu = Menu(menubar, tearoff=0)
-editmenu.add_command(label="Search", command=open_search_window)
-editmenu.add_command(label="Replace", command=open_replace_window)
-# editmenu.add_command(label="Undo", command=text.edit_undo)
-
 
 editmenu.add_command(label="Undo", command=undo_action, accelerator="Ctrl+Z")
 editmenu.add_command(label="Redo", command=redo_action, accelerator="Ctrl+Y")
@@ -1099,8 +1103,6 @@ menubar.add_cascade(label="Format", menu=formatmenu)
 
 # ----- Run -----
 runmenu = Menu(menubar, tearoff=0)
-runmenu.add_command(label="Run Module",
-                    command=lambda: not_implemented("Run Module"))
 runmenu.add_command(label="Run code",
                     command=run_code)
 # runmenu.add_command(label="Check Module", command=lambda: not_implemented("Check Module"))
