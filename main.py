@@ -1129,38 +1129,44 @@ def open_text_colors_window():
     button_blue = ttk.Button(new_theme_window, text="Bleu",
                              command=lambda: text_color_switch(colors["blue"])).pack(pady=5)
     
-def renommer_fonctions_en_snake_case():
+def renommer_identifiants(pattern, to_case_func):
     current_index, current_text = get_current_tab()
 
     start = "1.0"
+    renames = {}
+    
     while True:
-        pos = current_text.search(r"def ", start, stopindex=END, regexp=True)
+        pos = current_text.search(r"^", start, stopindex=END, regexp=True)
         if not pos:
             break
         
         line_end = current_text.index(f"{pos} lineend")
-        
         line_text = current_text.get(pos, line_end)
         
-        match = re.match(r"def\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(", line_text)
-        if not match:
-            start = line_end
-            continue
-        
-        func_name = match.group(1)
-        snake_name = to_snake_case(func_name)
-        
-        if func_name == snake_name:
-            start = line_end
-            continue
-        
-        name_start = name_start = f"{pos}+4c"
-        name_end = f"{name_start}+{len(func_name)}c"
-        
-        current_text.delete(name_start, name_end)
-        current_text.insert(name_start, snake_name)
+        match = re.search(pattern, line_text)
+        if match:
+            old_name = match.group(1)
+            new_name = to_case_func(old_name)
+            
+            if old_name != new_name:
+                renames[old_name] = new_name
 
-        start = f"{name_start}+{len(snake_name)}c"
+        start = f"{line_end}+1c"
+        
+        print(f"renames trouvés: {renames}")
+        
+    for ancien, nouveau in renames.items():
+        start = "1.0"
+        while True:
+            pos = current_text.search(rf"\m{re.escape(ancien)}\M", start, stopindex=END, regexp=True)
+            if not pos:
+                break
+            
+            end = f"{pos}+{len(ancien)}c"
+            current_text.delete(pos, end)
+            current_text.insert(pos, nouveau)
+            
+            start = f"{pos}+{len(nouveau)}c"
 
     update_line_numbers(current_text)  # modification probable donc recalcul
     
@@ -1169,6 +1175,26 @@ def to_snake_case(name):
     s = re.sub(r'([A-Z]+)([A-Z][a-z])', r'\1_\2', name)
     s = re.sub(r'([a-z\d])([A-Z])', r'\1_\2', s)
     return s.lower()
+
+def to_pascal_case(name):
+    return ''.join(word.capitalize() for word in name.split('_'))
+
+def to_upper_snake_case(name):
+    return to_snake_case(name).upper()
+
+def renommer_fonctions():
+    renommer_identifiants(r"def\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(", to_snake_case)
+
+def renommer_classes():
+    renommer_identifiants(r"class\s+([A-Za-z_][A-Za-z0-9_]*)", to_pascal_case)
+
+def renommer_variables():
+    renommer_identifiants(r"(?<![.\w])([a-z][a-zA-Z0-9]*[A-Z][a-zA-Z0-9_]*)\s*=(?!=)", to_snake_case)
+    
+def renommer_pep8():
+    renommer_fonctions()
+    renommer_classes()
+    renommer_variables()
 
 # Menu simple
 
@@ -1232,7 +1258,10 @@ formatmenu.add_command(label="Comment Out Region",
                        command=lambda: not_implemented("Comment Out Region"))
 formatmenu.add_command(label="Uncomment Region",
                        command=lambda: not_implemented("Uncomment Region"))
-formatmenu.add_command(label="snake_case functions", command=renommer_fonctions_en_snake_case)
+formatmenu.add_command(label="snake_case functions", command=renommer_fonctions)
+formatmenu.add_command(label="PascalCase classes", command=renommer_classes)
+formatmenu.add_command(label="snake_case variables", command=renommer_variables)
+formatmenu.add_command(label="Rename to PEP8", command=renommer_pep8)
 menubar.add_cascade(label="Format", menu=formatmenu)
 
 # ----- Run -----
