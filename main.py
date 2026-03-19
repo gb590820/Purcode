@@ -1,5 +1,5 @@
 from tkinter import *
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, messagebox, simpledialog, ttk
 from tkinter import TclError
 import tkinter.font as tkfont
 import json
@@ -307,7 +307,7 @@ def newTab():
     # placer vertical (nord-Sud) a 0 0
     line_numbers.grid(row=0, column=0, sticky="ns")
 
-    text = Text(editor_container, undo=True, autoseparators=True,
+    text = Text(editor_container, undo=True, autoseparators=False, # on gere nous meme les bloc pour pas interferer avec le colorateur syntaxique
                 maxundo=-1)  # la zone d'edition d'un onglet
     
     # Affiche une tabulation comme 4 espaces dans ce widget.
@@ -547,9 +547,17 @@ def newTab():
 
     for sequence in ("<<Paste>>", "<<Cut>>", "<<Undo>>", "<<Redo>>", "<Return>", "<BackSpace>", "<Delete>"):
         def on_text_change_event(event, tw=text):
-            # update apres l'action
+            # update apres l'action + ajouter un séparateur d'undo
             root.after_idle(lambda: update_line_numbers(tw))
+            root.after_idle(lambda: tw.edit_separator())
         text.bind(sequence, on_text_change_event, add="+")
+    
+    # Ajouter un séparateur après chaque frappe de caractère pour bien délimiter les actions
+    def on_char_input(event):
+        # Ajouter un séparateur après l'insertion du caractère
+        root.after_idle(lambda: text.edit_separator())
+    
+    text.bind("<KeyPress>", on_char_input, add="+")
 
     text.bind("<Return>", auto_indent_on_return)
 
@@ -700,13 +708,13 @@ def openFile():
 
 
 def showAbout():
-    messagebox.showinfo("About", "Mini Python Text Editor\n By team 3")
+    messagebox.showinfo("About", "Purcode a Python Text Editor\n By team 3")
 
 
 def open_search_window():
     new_search_window = Toplevel(root)
     new_search_window.title("Search")
-    new_search_window.geometry("600x400")
+    new_search_window.geometry("300x160")
     new_search_window.resizable(True, True)
 
     Label(new_search_window, text="Texte à rechercher: ").pack(pady=10)
@@ -731,7 +739,7 @@ def open_search_window():
 def open_replace_window():
     new_replace_window = Toplevel(root)
     new_replace_window.title("Replace")
-    new_replace_window.geometry("600x400")
+    new_replace_window.geometry("300x200")
     new_replace_window.resizable(True, True)
 
     Label(new_replace_window, text="Texte à remplacer: ").pack(pady=10)
@@ -800,6 +808,33 @@ def replace_text(pattern, replacement):
     update_line_numbers(text_widget)  # modification probable donc recalcul
 
 
+def go_to_line_action(event=None):
+    """Déplace le curseur vers le numéro de ligne demandé."""
+    _, current_text = get_current_tab()
+    if current_text is None:
+        return "break"
+
+    total_lines = int(current_text.index("end-1c").split(".")[0])
+    line_number = simpledialog.askinteger(
+        "Go to Line",
+        f"Aller à la ligne (1-{total_lines}) :",
+        parent=root,
+        minvalue=1,
+        maxvalue=total_lines,
+    )
+
+    if line_number is None:
+        return "break"
+    
+    # format ligne.colonne. 
+    target_index = f"{line_number}.0"
+    current_text.mark_set("insert", target_index) # placer le curseur à la ligne voulu
+    current_text.tag_remove("sel", "1.0", END) # supprimer le surlignement si on en a 
+    current_text.see(target_index) # faire defiler l'editeur à la ligne voulu pour qu'on le voit 
+    current_text.focus_set()
+    return "break"
+
+
 def undo_action():
     _, current_text = get_current_tab()
     if current_text is None:
@@ -845,6 +880,77 @@ def select_all_action():
     current_text.tag_add("sel", "1.0", "end-1c")
     current_text.mark_set("insert", "1.0")
     current_text.see("insert")
+    return "break"
+
+
+def _get_selected_region_bounds(text_widget):
+    """Retourne les bornes de region a traiter (selection ou ligne courante)."""
+    try:
+        start = text_widget.index("sel.first linestart")
+        end = text_widget.index("sel.last") # position fin de selec
+        if not end:
+            raise TclError("empty selection end index")
+
+        has_selection = True
+        end = text_widget.index(f"{end} lineend") # aller en fin de ligne
+    except TclError:
+        start = text_widget.index("insert linestart")
+        end = text_widget.index("insert lineend") # si pas de selection prend la fin de ligne
+        has_selection = False
+
+    return start, end, has_selection
+
+
+def _replace_region_and_restore_selection(text_widget, start, end, new_text, keep_selection):
+    """Remplace une region et restaure la selection si necessaire."""
+    text_widget.edit_separator() # ce remplacement sera une seule action Ctrl+Z
+    text_widget.delete(start, end) # delete tt entre start et end
+    text_widget.insert(start, new_text) #  insert le new text
+    new_end = text_widget.index(f"{start}+{len(new_text)}c")
+
+    text_widget.tag_remove("sel", "1.0", END) # enlever la selection 
+    if keep_selection:
+        text_widget.tag_add("sel", start, new_end) # la garder
+
+
+def indent_region(event=None):
+    _, current_text = get_current_tab()
+    if current_text is None:
+        return "break"
+
+    start, end, has_selection = _get_selected_region_bounds(current_text)
+    region_text = current_text.get(start, end)
+    indent_unit = "\t"
+
+    indented_text = "\n".join(indent_unit + line for line in region_text.split("\n"))
+    _replace_region_and_restore_selection(current_text, start, end, indented_text, has_selection)
+
+    current_text.focus_set()
+    current_text.see(start)
+    return "break"
+
+
+def dedent_region(event=None):
+    _, current_text = get_current_tab()
+    if current_text is None:
+        return "break"
+
+    start, end, has_selection = _get_selected_region_bounds(current_text)
+    region_text = current_text.get(start, end)
+
+    def remove_one_indent(line):
+        if line.startswith("\t"):
+            return line[1:]
+        if line.startswith(" " * INDENT_WIDTH):
+            return line[INDENT_WIDTH:]
+        return line
+
+    dedented_text = "\n".join(remove_one_indent(line) for line in region_text.split("\n"))
+    _replace_region_and_restore_selection(current_text, start, end, dedented_text, has_selection)
+
+    current_text.focus_set()
+    current_text.see(start)
+    update_line_numbers(current_text)
     return "break"
 
 
@@ -1009,7 +1115,7 @@ def theme_switch(theme):
 def open_theme_window():
     new_theme_window = Toplevel(root)
     new_theme_window.title("theme")
-    new_theme_window.geometry("600x400")
+    new_theme_window.geometry("300x150")
     new_theme_window.resizable(False, False)
 
     button_light_theme = ttk.Button(
@@ -1031,7 +1137,7 @@ def background_color_switch(color):
 def open_colors_window():
     new_theme_window = Toplevel(root)
     new_theme_window.title("background color")
-    new_theme_window.geometry("600x400")
+    new_theme_window.geometry("300x150")
     new_theme_window.resizable(False, False)
 
     button_red = ttk.Button(new_theme_window, text="Rouge",
@@ -1050,7 +1156,7 @@ def text_color_switch(color):
 def open_text_colors_window():
     new_theme_window = Toplevel(root)
     new_theme_window.title("text color")
-    new_theme_window.geometry("600x400")
+    new_theme_window.geometry("300x150")
     new_theme_window.resizable(False, False)
 
     button_red = ttk.Button(new_theme_window, text="Rouge",
@@ -1088,10 +1194,6 @@ menubar.add_cascade(label="File", menu=filemenu)
 
 # ----- Edit -----
 editmenu = Menu(menubar, tearoff=0)
-editmenu.add_command(label="Search", command=open_search_window)
-editmenu.add_command(label="Replace", command=open_replace_window)
-# editmenu.add_command(label="Undo", command=text.edit_undo)
-
 
 editmenu.add_command(label="Undo", command=undo_action, accelerator="Ctrl+Z")
 editmenu.add_command(label="Redo", command=redo_action, accelerator="Ctrl+Y")
@@ -1107,7 +1209,7 @@ editmenu.add_command(
 editmenu.add_command(label="Replace...",
                      command=open_replace_window, accelerator="Ctrl+H")
 editmenu.add_command(label="Go to Line",
-                     command=lambda: not_implemented("Go to Line"))
+                     command=go_to_line_action, accelerator="Ctrl+G")
 # editmenu.add_command(label="Afficher les complétions", command=lambda: not_implemented("Afficher les complétions"))
 # editmenu.add_command(label="Afficher l'info-bulle d'appel", command=lambda: not_implemented("Afficher l'info-bulle d'appel"))
 menubar.add_cascade(label="Edit", menu=editmenu)
@@ -1117,9 +1219,9 @@ formatmenu = Menu(menubar, tearoff=0)
 formatmenu.add_command(label="Format Paragraph",
                        command=lambda: not_implemented("Format Paragraph"))
 formatmenu.add_command(label="Indent Region",
-                       command=lambda: not_implemented("Indent Region"))
+                       command=indent_region, accelerator='Ctrl+]')
 formatmenu.add_command(label="Dedent Region",
-                       command=lambda: not_implemented("Dedent Region"))
+                       command=dedent_region, accelerator="Ctrl+[")
 formatmenu.add_command(label="Comment Out Region",
                        command=lambda: not_implemented("Comment Out Region"))
 formatmenu.add_command(label="Uncomment Region",
@@ -1128,8 +1230,6 @@ menubar.add_cascade(label="Format", menu=formatmenu)
 
 # ----- Run -----
 runmenu = Menu(menubar, tearoff=0)
-runmenu.add_command(label="Run Module",
-                    command=lambda: not_implemented("Run Module"))
 runmenu.add_command(label="Run code",
                     command=run_code)
 # runmenu.add_command(label="Check Module", command=lambda: not_implemented("Check Module"))
@@ -1179,8 +1279,11 @@ root.bind("<Control-S>", lambda event: saveAs())
 root.bind("<Control-o>", lambda event: openFile())
 root.bind("<Control-f>", lambda event: open_search_window())
 root.bind("<Control-h>", lambda event: open_replace_window())
+root.bind("<Control-g>", go_to_line_action)
 root.bind("<Control-z>", lambda event: undo_action())
 root.bind("<Control-y>", lambda event: redo_action())
+root.bind("<Control-bracketright>", indent_region)
+root.bind("<Control-bracketleft>", dedent_region)
 root.bind("<Control-a>", lambda event: select_all_action())
 root.bind("<Control-w>", lambda event: close_current_tab())
 
