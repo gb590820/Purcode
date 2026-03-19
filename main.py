@@ -62,7 +62,36 @@ def update_tab_title(index):
         title = basename(filenames[index])
     else:
         title = f"Sans Nom {index+1}"
-    notebook.tab(index, text=title)
+    notebook.tab(index, text=title + " x") 
+
+
+def close_tab_click(event): 
+    x, y = event.x, event.y
+    
+    elem = notebook.identify(x, y)
+
+    if elem not in ("label", "padding", "focus"):
+        return
+
+    try:
+        index = notebook.index(f"@{x},{y}")
+    except:
+        return
+
+    bbox = notebook.bbox(index)
+    if not bbox:
+        return  
+
+    tab_x, width, height = bbox
+
+    rel_x = x - tab_x
+
+    if (rel_x >= width - 25):
+        close_current_tab(index)
+        return "break"
+    
+notebook.bind("<Button-1>", close_tab_click)
+
 
 def remove_background(text_widget, colorizer):
     current_bg = text_widget.cget("background")
