@@ -287,6 +287,9 @@ def newTab():
 
     # placer zone de texte dans colonne 1
     text.grid(row=0, column=1, sticky="nsew")
+    
+    #tag qui permet de savoir quel widget choisir
+    text.is_text = True
 
     # Terminal
     terminal = Text(terminal_container, background='black', foreground='white', font=('Courier', 10), insertbackground='white')
@@ -301,6 +304,8 @@ def newTab():
 
     terminal_scrollbar = ttk.Scrollbar(terminal_container, orient="vertical", command=terminal.yview)
     terminal_scrollbar.grid(row=0, column=1, sticky="ns")
+    
+    
 
     def sync_scroll(first, last):  # appelé quand le texte se deplace
         scrollbar.set(first, last)  # met a jour position scollbarr
@@ -694,9 +699,9 @@ def open_search_window():
     texte_entree.pack(pady=5)
 
     def close_search():
-        text_widget = get_current_text_widget()
-        if text_widget:
-            text_widget.tag_remove("highlight", "1.0", END)
+        current_index, current_text = get_current_tab()
+        if current_text:
+            current_text.tag_remove("highlight", "1.0", END)
         new_search_window.destroy()
 
     new_search_window.protocol("WM_DELETE_WINDOW", close_search)
@@ -726,57 +731,45 @@ def open_replace_window():
                                command=lambda: new_replace_window.destroy()).pack(pady=5)
 
 
-def get_current_text_widget():
-    selected_tab_id = notebook.select()
-    selected_frame = notebook.nametowidget(selected_tab_id)
-
-    counter = 0
-
-    for child in selected_frame.winfo_children():
-        if isinstance(child, Text) and counter != 0:
-            return child
-        counter = counter + 1
-
-
 def search_text(pattern):
-    text_widget = get_current_text_widget()
+    current_index, current_text = get_current_tab()
 
-    text_widget.tag_remove("highlight", "1.0", END)
+    current_text.tag_remove("highlight", "1.0", END)
 
     start = "1.0"
     while True:
-        pos = text_widget.search(pattern, start, stopindex=END)
+        pos = current_text.search(pattern, start, stopindex=END)
         if not pos:
             break
 
         end = f"{pos}+{len(pattern)}c"
-        text_widget.tag_add("highlight", pos, end)
+        current_text.tag_add("highlight", pos, end)
         start = end
 
-    text_widget.tag_config("highlight", background="cyan")
+    current_text.tag_config("highlight", background="cyan")
 
 
 def replace_text(pattern, replacement):
-    text_widget = get_current_text_widget()
+    current_index, current_text = get_current_tab()
 
-    if not text_widget or not pattern:
+    if not current_text or not pattern:
         return
 
     start = "1.0"
 
     while True:
-        pos = text_widget.search(pattern, start, stopindex=END)
+        pos = current_text.search(pattern, start, stopindex=END)
         if not pos:
             break
 
         end = f"{pos}+{len(pattern)}c"
-        text_widget.delete(pos, end)
+        current_text.delete(pos, end)
 
-        text_widget.insert(pos, replacement)
+        current_text.insert(pos, replacement)
 
         start = f"{pos}+{len(replacement)}c"
 
-    update_line_numbers(text_widget)  # modification probable donc recalcul
+    update_line_numbers(current_text)  # modification probable donc recalcul
 
 
 def go_to_line_action(event=None):
@@ -1134,6 +1127,21 @@ def open_text_colors_window():
                             command=lambda: text_color_switch(colors["red"])).pack(pady=5)
     button_blue = ttk.Button(new_theme_window, text="Bleu",
                              command=lambda: text_color_switch(colors["blue"])).pack(pady=5)
+    
+#def renommer_fonctions_en_snake_case():
+    #current_index, current_text = get_current_tab()
+
+    #start = "1.0"
+    #while True:
+    #    pos = current_text.search(pattern, start, stopindex=END)
+    #    if not pos:
+    #        break
+
+    #    end = f"{pos}+{len(pattern)}c"
+    #    current_text.tag_add("highlight", pos, end)
+    #    start = end
+
+    #text_widget.tag_config("highlight", background="cyan")
 
 # Menu simple
 
