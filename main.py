@@ -7,6 +7,7 @@ from os.path import basename
 import subprocess
 import threading
 import os
+import re
 
 from idlelib.colorizer import ColorDelegator
 from idlelib.percolator import Percolator
@@ -1128,20 +1129,46 @@ def open_text_colors_window():
     button_blue = ttk.Button(new_theme_window, text="Bleu",
                              command=lambda: text_color_switch(colors["blue"])).pack(pady=5)
     
-#def renommer_fonctions_en_snake_case():
-    #current_index, current_text = get_current_tab()
+def renommer_fonctions_en_snake_case():
+    current_index, current_text = get_current_tab()
 
-    #start = "1.0"
-    #while True:
-    #    pos = current_text.search(pattern, start, stopindex=END)
-    #    if not pos:
-    #        break
+    start = "1.0"
+    while True:
+        pos = current_text.search(r"def ", start, stopindex=END, regexp=True)
+        if not pos:
+            break
+        
+        line_end = current_text.index(f"{pos} lineend")
+        
+        line_text = current_text.get(pos, line_end)
+        
+        match = re.match(r"def\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(", line_text)
+        if not match:
+            start = line_end
+            continue
+        
+        func_name = match.group(1)
+        snake_name = to_snake_case(func_name)
+        
+        if func_name == snake_name:
+            start = line_end
+            continue
+        
+        name_start = name_start = f"{pos}+4c"
+        name_end = f"{name_start}+{len(func_name)}c"
+        
+        current_text.delete(name_start, name_end)
+        current_text.insert(name_start, snake_name)
 
-    #    end = f"{pos}+{len(pattern)}c"
-    #    current_text.tag_add("highlight", pos, end)
-    #    start = end
+        start = f"{name_start}+{len(snake_name)}c"
 
-    #text_widget.tag_config("highlight", background="cyan")
+    update_line_numbers(current_text)  # modification probable donc recalcul
+    
+def to_snake_case(name):
+    # camelCase / PascalCase → snake_case
+    s = re.sub(r'([A-Z]+)([A-Z][a-z])', r'\1_\2', name)
+    s = re.sub(r'([a-z\d])([A-Z])', r'\1_\2', s)
+    return s.lower()
 
 # Menu simple
 
@@ -1205,6 +1232,7 @@ formatmenu.add_command(label="Comment Out Region",
                        command=lambda: not_implemented("Comment Out Region"))
 formatmenu.add_command(label="Uncomment Region",
                        command=lambda: not_implemented("Uncomment Region"))
+formatmenu.add_command(label="snake_case functions", command=renommer_fonctions_en_snake_case)
 menubar.add_cascade(label="Format", menu=formatmenu)
 
 # ----- Run -----
