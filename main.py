@@ -1,5 +1,5 @@
 from tkinter import *
-from tkinter import filedialog, messagebox, ttk
+from tkinter import filedialog, messagebox, simpledialog, ttk
 from tkinter import TclError
 import tkinter.font as tkfont
 import json
@@ -10,6 +10,7 @@ import os
 import tkinter as tk
 import keyboard
 
+import re
 
 from idlelib.colorizer import ColorDelegator
 from idlelib.percolator import Percolator
@@ -60,6 +61,8 @@ syntax_percolators = {}
 line_number_widgets = {}
 # Associe chaque widget Text a sa colonne terminal
 terminal_widgets = {}
+# Associe chaque widget Text à son répertoire de travail courant
+working_directories = {}
 
 current_background = ""
 
@@ -299,7 +302,7 @@ def newTab():
     # placer vertical (nord-Sud) a 0 0
     line_numbers.grid(row=0, column=0, sticky="ns")
 
-    text = Text(editor_container, undo=True, autoseparators=True,
+    text = Text(editor_container, undo=True, autoseparators=False, # on gere nous meme les bloc pour pas interferer avec le colorateur syntaxique
                 maxundo=-1)  # la zone d'edition d'un onglet
     
     # Affiche une tabulation comme 4 espaces dans ce widget.
@@ -308,6 +311,9 @@ def newTab():
 
     # placer zone de texte dans colonne 1
     text.grid(row=0, column=1, sticky="nsew")
+    
+    #tag qui permet de savoir quel widget choisir
+    text.is_text = True
 
     # Terminal
     terminal = Text(terminal_container, background='black', foreground='white', font=('Courier', 10), insertbackground='white')
@@ -322,6 +328,8 @@ def newTab():
 
     terminal_scrollbar = ttk.Scrollbar(terminal_container, orient="vertical", command=terminal.yview)
     terminal_scrollbar.grid(row=0, column=1, sticky="ns")
+    
+    
 
     def sync_scroll(first, last):  # appelé quand le texte se deplace
         scrollbar.set(first, last)  # met a jour position scollbarr
@@ -360,6 +368,7 @@ def newTab():
     text_widgets.append(text)
     line_number_widgets[text] = line_numbers
     terminal_widgets[text] = terminal
+    working_directories[text] = os.getcwd()  # Tracker du répertoire de travail actuel
     filenames.append(None)  # pas de nom au debut
     
     current_tab_index = len(text_widgets) - 1
@@ -399,20 +408,20 @@ def newTab():
                         try:
                             new_path = os.path.expanduser(path)
                             if not os.path.isabs(new_path):
-                                new_path = os.path.join(current_working_directory[0], new_path)
+                                new_path = os.path.join(working_directories.get(text, os.getcwd()), new_path)
                             new_path = os.path.abspath(new_path)
                             if os.path.isdir(new_path):
-                                current_working_directory[0] = new_path
+                                working_directories[text] = new_path
                             else:
                                 terminal.insert(END, f"cd: no such file or directory: {path}\n", "output")
                         except Exception as e:
                             terminal.insert(END, f"cd: error: {e}\n", "output")
                     elif command.strip() == "cd":
                         # cd with no arguments goes to home
-                        current_working_directory[0] = os.path.expanduser("~")
+                        working_directories[text] = os.path.expanduser("~")
                     else:
                         # Execute regular command in current working directory
-                        result = subprocess.run(command, shell=True, capture_output=True, text=True, timeout=30, cwd=current_working_directory[0])
+                        result = subprocess.run(command, shell=True, capture_output=True, text=True, timeout=30, cwd=working_directories.get(text, os.getcwd()))
                         output = result.stdout + result.stderr
                         terminal.insert(END, output if output else "", "output")
                 except subprocess.TimeoutExpired:
@@ -538,9 +547,17 @@ def newTab():
 
     for sequence in ("<<Paste>>", "<<Cut>>", "<<Undo>>", "<<Redo>>", "<Return>", "<BackSpace>", "<Delete>"):
         def on_text_change_event(event, tw=text):
-            # update apres l'action
+            # update apres l'action + ajouter un séparateur d'undo
             root.after_idle(lambda: update_line_numbers(tw))
+            root.after_idle(lambda: tw.edit_separator())
         text.bind(sequence, on_text_change_event, add="+")
+    
+    # Ajouter un séparateur après chaque frappe de caractère pour bien délimiter les actions
+    def on_char_input(event):
+        # Ajouter un séparateur après l'insertion du caractère
+        root.after_idle(lambda: text.edit_separator())
+    
+    text.bind("<KeyPress>", on_char_input, add="+")
 
     text.bind("<Return>", auto_indent_on_return)
 
@@ -691,13 +708,13 @@ def openFile():
 
 
 def showAbout():
-    messagebox.showinfo("About", "Mini Python Text Editor\n By team 3")
+    messagebox.showinfo("About", "Purcode a Python Text Editor\n By team 3")
 
 
 def open_search_window():
     new_search_window = Toplevel(root)
     new_search_window.title("Search")
-    new_search_window.geometry("600x400")
+    new_search_window.geometry("300x160")
     new_search_window.resizable(True, True)
 
     Label(new_search_window, text="Texte à rechercher: ").pack(pady=10)
@@ -706,9 +723,9 @@ def open_search_window():
     texte_entree.pack(pady=5)
 
     def close_search():
-        text_widget = get_current_text_widget()
-        if text_widget:
-            text_widget.tag_remove("highlight", "1.0", END)
+        current_index, current_text = get_current_tab()
+        if current_text:
+            current_text.tag_remove("highlight", "1.0", END)
         new_search_window.destroy()
 
     new_search_window.protocol("WM_DELETE_WINDOW", close_search)
@@ -722,7 +739,7 @@ def open_search_window():
 def open_replace_window():
     new_replace_window = Toplevel(root)
     new_replace_window.title("Replace")
-    new_replace_window.geometry("600x400")
+    new_replace_window.geometry("300x200")
     new_replace_window.resizable(True, True)
 
     Label(new_replace_window, text="Texte à remplacer: ").pack(pady=10)
@@ -738,57 +755,72 @@ def open_replace_window():
                                command=lambda: new_replace_window.destroy()).pack(pady=5)
 
 
-def get_current_text_widget():
-    selected_tab_id = notebook.select()
-    selected_frame = notebook.nametowidget(selected_tab_id)
-
-    counter = 0
-
-    for child in selected_frame.winfo_children():
-        if isinstance(child, Text) and counter != 0:
-            return child
-        counter = counter + 1
-
-
 def search_text(pattern):
-    text_widget = get_current_text_widget()
+    current_index, current_text = get_current_tab()
 
-    text_widget.tag_remove("highlight", "1.0", END)
+    current_text.tag_remove("highlight", "1.0", END)
 
     start = "1.0"
     while True:
-        pos = text_widget.search(pattern, start, stopindex=END)
+        pos = current_text.search(pattern, start, stopindex=END)
         if not pos:
             break
 
         end = f"{pos}+{len(pattern)}c"
-        text_widget.tag_add("highlight", pos, end)
+        current_text.tag_add("highlight", pos, end)
         start = end
 
-    text_widget.tag_config("highlight", background="cyan")
+    current_text.tag_config("highlight", background="cyan")
 
 
 def replace_text(pattern, replacement):
-    text_widget = get_current_text_widget()
+    current_index, current_text = get_current_tab()
 
-    if not text_widget or not pattern:
+    if not current_text or not pattern:
         return
 
     start = "1.0"
 
     while True:
-        pos = text_widget.search(pattern, start, stopindex=END)
+        pos = current_text.search(pattern, start, stopindex=END)
         if not pos:
             break
 
         end = f"{pos}+{len(pattern)}c"
-        text_widget.delete(pos, end)
+        current_text.delete(pos, end)
 
-        text_widget.insert(pos, replacement)
+        current_text.insert(pos, replacement)
 
         start = f"{pos}+{len(replacement)}c"
 
-    update_line_numbers(text_widget)  # modification probable donc recalcul
+    update_line_numbers(current_text)  # modification probable donc recalcul
+
+
+def go_to_line_action(event=None):
+    """Déplace le curseur vers le numéro de ligne demandé."""
+    _, current_text = get_current_tab()
+    if current_text is None:
+        return "break"
+
+    total_lines = int(current_text.index("end-1c").split(".")[0])
+    line_number = simpledialog.askinteger(
+        "Go to Line",
+        f"Aller à la ligne (1-{total_lines}) :",
+        parent=root,
+        minvalue=1,
+        maxvalue=total_lines,
+    )
+
+    if line_number is None:
+        return "break"
+    
+    # format ligne.colonne. 
+    target_index = f"{line_number}.0"
+    current_text.mark_set("insert", target_index) # placer le curseur à la ligne voulu
+    current_text.tag_remove("sel", "1.0", END) # supprimer le surlignement si on en a 
+    current_text.see(target_index) # faire defiler l'editeur à la ligne voulu pour qu'on le voit 
+    current_text.focus_set()
+    return "break"
 
 
 def undo_action():
@@ -836,6 +868,77 @@ def select_all_action():
     current_text.tag_add("sel", "1.0", "end-1c")
     current_text.mark_set("insert", "1.0")
     current_text.see("insert")
+    return "break"
+
+
+def _get_selected_region_bounds(text_widget):
+    """Retourne les bornes de region a traiter (selection ou ligne courante)."""
+    try:
+        start = text_widget.index("sel.first linestart")
+        end = text_widget.index("sel.last") # position fin de selec
+        if not end:
+            raise TclError("empty selection end index")
+
+        has_selection = True
+        end = text_widget.index(f"{end} lineend") # aller en fin de ligne
+    except TclError:
+        start = text_widget.index("insert linestart")
+        end = text_widget.index("insert lineend") # si pas de selection prend la fin de ligne
+        has_selection = False
+
+    return start, end, has_selection
+
+
+def _replace_region_and_restore_selection(text_widget, start, end, new_text, keep_selection):
+    """Remplace une region et restaure la selection si necessaire."""
+    text_widget.edit_separator() # ce remplacement sera une seule action Ctrl+Z
+    text_widget.delete(start, end) # delete tt entre start et end
+    text_widget.insert(start, new_text) #  insert le new text
+    new_end = text_widget.index(f"{start}+{len(new_text)}c")
+
+    text_widget.tag_remove("sel", "1.0", END) # enlever la selection 
+    if keep_selection:
+        text_widget.tag_add("sel", start, new_end) # la garder
+
+
+def indent_region(event=None):
+    _, current_text = get_current_tab()
+    if current_text is None:
+        return "break"
+
+    start, end, has_selection = _get_selected_region_bounds(current_text)
+    region_text = current_text.get(start, end)
+    indent_unit = "\t"
+
+    indented_text = "\n".join(indent_unit + line for line in region_text.split("\n"))
+    _replace_region_and_restore_selection(current_text, start, end, indented_text, has_selection)
+
+    current_text.focus_set()
+    current_text.see(start)
+    return "break"
+
+
+def dedent_region(event=None):
+    _, current_text = get_current_tab()
+    if current_text is None:
+        return "break"
+
+    start, end, has_selection = _get_selected_region_bounds(current_text)
+    region_text = current_text.get(start, end)
+
+    def remove_one_indent(line):
+        if line.startswith("\t"):
+            return line[1:]
+        if line.startswith(" " * INDENT_WIDTH):
+            return line[INDENT_WIDTH:]
+        return line
+
+    dedented_text = "\n".join(remove_one_indent(line) for line in region_text.split("\n"))
+    _replace_region_and_restore_selection(current_text, start, end, dedented_text, has_selection)
+
+    current_text.focus_set()
+    current_text.see(start)
+    update_line_numbers(current_text)
     return "break"
 
 
@@ -906,6 +1009,81 @@ def enable_drag_drop(text_widget):
     text_widget.bind("<ButtonRelease-1>", on_mouse_release)
 
 
+def run_code():
+    """Exécute le code Python de l'onglet courant dans le terminal intégré."""
+    current_index, current_text = get_current_tab()
+    if current_text is None:
+        return
+    
+    terminal = terminal_widgets.get(current_text)
+    if terminal is None:
+        return
+    
+    filename = filenames[current_index]
+    
+    # Si le fichier n'a pas été sauvegardé, on le sauvegarde d'abord
+    if filename is None:
+        if not saveAs():
+            return
+        filename = filenames[current_index]
+    
+    # Créer la commande pour exécuter le fichier Python
+    command = f"python3 {filename}"
+    
+    # Ajouter la commande au terminal et l'exécuter
+    terminal.config(state="normal")
+    
+    # Obtenir le prompt courant
+    prompt_text = f"$ {working_directories.get(current_text, os.getcwd())} "
+    if filename:
+        prompt_text = f"$ {filename} "
+    
+    # Insérer le prompt et la commande
+    terminal.insert(END, prompt_text, "prompt")
+    terminal.insert(END, command, "output")
+    terminal.insert(END, "\n")
+    
+    # Récupérer les informations nécessaires
+    line_start = terminal.index("end-2c linestart")
+    
+    # Exécuter la commande
+    terminal.config(state="normal")
+    
+    # Simuler l'exécution en appelant execute_command
+    import subprocess
+    import threading
+    
+    def run_cmd():
+        try:
+            result = subprocess.run(
+                command,
+                shell=True,
+                cwd=working_directories.get(current_text, os.getcwd()),
+                capture_output=True,
+                text=True
+            )
+            
+            terminal.config(state="normal")
+            if result.stdout:
+                terminal.insert(END, result.stdout, "output")
+            if result.stderr:
+                terminal.insert(END, result.stderr, "output")
+            
+            # Ajouter un nouveau prompt à la fin
+            terminal.insert(END, f"\n{prompt_text}", "prompt")
+            terminal.config(state="normal")
+            terminal.see(END)
+        except Exception as e:
+            terminal.config(state="normal")
+            terminal.insert(END, f"Erreur: {str(e)}\n", "output")
+            terminal.insert(END, f"\n{prompt_text}", "prompt")
+            terminal.see(END)
+    
+    thread = threading.Thread(target=run_cmd, daemon=True)
+    thread.start()
+    terminal.see(END)
+
+
 def theme_switch(theme):
     disable_syntax_highlighting()
     root.tk.call('set_theme', theme)
@@ -924,7 +1102,7 @@ def theme_switch(theme):
 def open_theme_window():
     new_theme_window = Toplevel(root)
     new_theme_window.title("theme")
-    new_theme_window.geometry("600x400")
+    new_theme_window.geometry("300x150")
     new_theme_window.resizable(False, False)
 
     button_light_theme = ttk.Button(
@@ -946,7 +1124,7 @@ def background_color_switch(color):
 def open_colors_window():
     new_theme_window = Toplevel(root)
     new_theme_window.title("background color")
-    new_theme_window.geometry("600x400")
+    new_theme_window.geometry("300x150")
     new_theme_window.resizable(False, False)
 
     button_red = ttk.Button(new_theme_window, text="Rouge",
@@ -966,13 +1144,80 @@ def text_color_switch(color):
 def open_text_colors_window():
     new_theme_window = Toplevel(root)
     new_theme_window.title("text color")
-    new_theme_window.geometry("600x400")
+    new_theme_window.geometry("300x150")
     new_theme_window.resizable(False, False)
 
     button_red = ttk.Button(new_theme_window, text="Rouge",
                             command=lambda: text_color_switch(colors["red"])).pack(pady=5)
     button_blue = ttk.Button(new_theme_window, text="Bleu",
                              command=lambda: text_color_switch(colors["blue"])).pack(pady=5)
+    
+def renommer_identifiants(pattern, to_case_func):
+    current_index, current_text = get_current_tab()
+
+    start = "1.0"
+    renames = {}
+    
+    while True:
+        pos = current_text.search(r"^", start, stopindex=END, regexp=True)
+        if not pos:
+            break
+        
+        line_end = current_text.index(f"{pos} lineend")
+        line_text = current_text.get(pos, line_end)
+        
+        match = re.search(pattern, line_text)
+        if match:
+            old_name = match.group(1)
+            new_name = to_case_func(old_name)
+            
+            if old_name != new_name:
+                renames[old_name] = new_name
+
+        start = f"{line_end}+1c"
+        
+        print(f"renames trouvés: {renames}")
+        
+    for ancien, nouveau in renames.items():
+        start = "1.0"
+        while True:
+            pos = current_text.search(rf"\m{re.escape(ancien)}\M", start, stopindex=END, regexp=True)
+            if not pos:
+                break
+            
+            end = f"{pos}+{len(ancien)}c"
+            current_text.delete(pos, end)
+            current_text.insert(pos, nouveau)
+            
+            start = f"{pos}+{len(nouveau)}c"
+
+    update_line_numbers(current_text)  # modification probable donc recalcul
+    
+def to_snake_case(name):
+    # camelCase / PascalCase → snake_case
+    s = re.sub(r'([A-Z]+)([A-Z][a-z])', r'\1_\2', name)
+    s = re.sub(r'([a-z\d])([A-Z])', r'\1_\2', s)
+    return s.lower()
+
+def to_pascal_case(name):
+    return ''.join(word.capitalize() for word in name.split('_'))
+
+def to_upper_snake_case(name):
+    return to_snake_case(name).upper()
+
+def renommer_fonctions():
+    renommer_identifiants(r"def\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(", to_snake_case)
+
+def renommer_classes():
+    renommer_identifiants(r"class\s+([A-Za-z_][A-Za-z0-9_]*)", to_pascal_case)
+
+def renommer_variables():
+    renommer_identifiants(r"(?<![.\w])([a-z][a-zA-Z0-9]*[A-Z][a-zA-Z0-9_]*)\s*=(?!=)", to_snake_case)
+    
+def renommer_pep8():
+    renommer_fonctions()
+    renommer_classes()
+    renommer_variables()
 
 
 def open_macros_window():
@@ -1054,7 +1299,7 @@ editmenu.add_command(
 editmenu.add_command(label="Replace...",
                      command=open_replace_window, accelerator="Ctrl+H")
 editmenu.add_command(label="Go to Line",
-                     command=lambda: not_implemented("Go to Line"))
+                     command=go_to_line_action, accelerator="Ctrl+G")
 # editmenu.add_command(label="Afficher les complétions", command=lambda: not_implemented("Afficher les complétions"))
 # editmenu.add_command(label="Afficher l'info-bulle d'appel", command=lambda: not_implemented("Afficher l'info-bulle d'appel"))
 menubar.add_cascade(label="Edit", menu=editmenu)
@@ -1064,19 +1309,23 @@ formatmenu = Menu(menubar, tearoff=0)
 formatmenu.add_command(label="Format Paragraph",
                        command=lambda: not_implemented("Format Paragraph"))
 formatmenu.add_command(label="Indent Region",
-                       command=lambda: not_implemented("Indent Region"))
+                       command=indent_region, accelerator='Ctrl+]')
 formatmenu.add_command(label="Dedent Region",
-                       command=lambda: not_implemented("Dedent Region"))
+                       command=dedent_region, accelerator="Ctrl+[")
 formatmenu.add_command(label="Comment Out Region",
                        command=lambda: not_implemented("Comment Out Region"))
 formatmenu.add_command(label="Uncomment Region",
                        command=lambda: not_implemented("Uncomment Region"))
+formatmenu.add_command(label="snake_case functions", command=renommer_fonctions)
+formatmenu.add_command(label="PascalCase classes", command=renommer_classes)
+formatmenu.add_command(label="snake_case variables", command=renommer_variables)
+formatmenu.add_command(label="Rename to PEP8", command=renommer_pep8)
 menubar.add_cascade(label="Format", menu=formatmenu)
 
 # ----- Run -----
 runmenu = Menu(menubar, tearoff=0)
-runmenu.add_command(label="Run Module",
-                    command=lambda: not_implemented("Run Module"))
+runmenu.add_command(label="Run code",
+                    command=run_code)
 # runmenu.add_command(label="Check Module", command=lambda: not_implemented("Check Module"))
 # runmenu.add_command(label="Python Shell", command=lambda: not_implemented("Python Shell"))
 menubar.add_cascade(label="Run", menu=runmenu)
@@ -1128,8 +1377,11 @@ root.bind("<Control-S>", lambda event: saveAs())
 root.bind("<Control-o>", lambda event: openFile())
 root.bind("<Control-f>", lambda event: open_search_window())
 root.bind("<Control-h>", lambda event: open_replace_window())
+root.bind("<Control-g>", go_to_line_action)
 root.bind("<Control-z>", lambda event: undo_action())
 root.bind("<Control-y>", lambda event: redo_action())
+root.bind("<Control-bracketright>", indent_region)
+root.bind("<Control-bracketleft>", dedent_region)
 root.bind("<Control-a>", lambda event: select_all_action())
 root.bind("<Control-w>", lambda event: close_current_tab())
 
