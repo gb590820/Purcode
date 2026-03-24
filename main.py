@@ -374,11 +374,7 @@ def newTab():
     current_tab_index = len(text_widgets) - 1
     
     def get_prompt():
-        if filenames[current_tab_index]:
-            file_path = filenames[current_tab_index]
-            return f"$ {file_path} "
-        else:
-            return f"$ {current_working_directory[0]} "
+        return f"$ {working_directories.get(text, os.getcwd())} "
     
     terminal.config(state="normal")
     terminal.insert(END, get_prompt(), "prompt")
@@ -677,9 +673,9 @@ def saveAs():
         with open(path, 'w', encoding='utf-8') as f:
             f.write(t)
         filenames[current_index] = path  # mémorise le nom pour cet onglet
+        working_directories[current_text] = os.path.dirname(path)
         current_text.edit_modified(False)
         update_tab_title(current_index)
-        update_terminal_prompt(current_text)
         return True
     except Exception as e:
         messagebox.showerror(title="Oops", message=f"Unable to save file: {e}")
@@ -700,9 +696,9 @@ def openFile():
         current_text.insert("1.0", t)
         # mémorise le nom du fichier pour cet onglet
         filenames[current_index] = path
+        working_directories[current_text] = os.path.dirname(path)
         update_tab_title(current_index)
         update_line_numbers(current_text)
-        update_terminal_prompt(current_text)
     except Exception as e:
         messagebox.showerror("Error", f"Could not open file: {e}")
 
