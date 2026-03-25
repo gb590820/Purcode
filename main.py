@@ -374,11 +374,7 @@ def newTab():
     current_tab_index = len(text_widgets) - 1
     
     def get_prompt():
-        if filenames[current_tab_index]:
-            file_path = filenames[current_tab_index]
-            return f"$ {file_path} "
-        else:
-            return f"$ {current_working_directory[0]} "
+        return f"$ {working_directories.get(text, os.getcwd())} "
     
     terminal.config(state="normal")
     terminal.insert(END, get_prompt(), "prompt")
@@ -677,9 +673,9 @@ def saveAs():
         with open(path, 'w', encoding='utf-8') as f:
             f.write(t)
         filenames[current_index] = path  # mémorise le nom pour cet onglet
+        working_directories[current_text] = os.path.dirname(path)
         current_text.edit_modified(False)
         update_tab_title(current_index)
-        update_terminal_prompt(current_text)
         return True
     except Exception as e:
         messagebox.showerror(title="Oops", message=f"Unable to save file: {e}")
@@ -700,9 +696,9 @@ def openFile():
         current_text.insert("1.0", t)
         # mémorise le nom du fichier pour cet onglet
         filenames[current_index] = path
+        working_directories[current_text] = os.path.dirname(path)
         update_tab_title(current_index)
         update_line_numbers(current_text)
-        update_terminal_prompt(current_text)
     except Exception as e:
         messagebox.showerror("Error", f"Could not open file: {e}")
 
@@ -1252,6 +1248,31 @@ def set_macros(str, name):
 # Menu simple
 
 
+# ----- Scratch Pad -----
+scratchpad_var = BooleanVar(value=False)
+_scratchpad_window = None
+
+
+def toggle_scratch_pad():
+    global _scratchpad_window
+    if scratchpad_var.get():
+        if _scratchpad_window is not None and _scratchpad_window.winfo_exists():
+            _scratchpad_window.lift()
+            return
+        _scratchpad_window = Toplevel(root)
+        _scratchpad_window.title("Scratch Pad")
+        _scratchpad_window.geometry("400x300")
+        scratch_text = Text(_scratchpad_window, undo=True)
+        scratch_text.pack(expand=True, fill='both')
+        def on_close():
+            scratchpad_var.set(False)
+            _scratchpad_window.destroy()
+        _scratchpad_window.protocol("WM_DELETE_WINDOW", on_close)
+    else:
+        if _scratchpad_window is not None and _scratchpad_window.winfo_exists():
+            _scratchpad_window.destroy()
+
+
 def not_implemented(feature_name):
     messagebox.showinfo("Info", f"{feature_name} : bientôt disponible")
 
@@ -1336,6 +1357,7 @@ optionsmenu.add_command(label="Configure editeur",
                         command=lambda: not_implemented("Configure editeur"))
 optionsmenu.add_command(label="Show Line Numbers",
                         command=lambda: not_implemented("Show Line Numbers"))
+optionsmenu.add_checkbutton(label="Scratch Pad", variable=scratchpad_var, command=toggle_scratch_pad)
 menubar.add_cascade(label="Options", menu=optionsmenu)
 
 # ----- Window -----
