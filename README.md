@@ -15,6 +15,10 @@ Fonctionnalités principales :
 - recherche et remplacement
 - actions d'édition classiques : undo, redo, cut, copy, paste, select all
 - drag and drop de texte sélectionné
+- exécution du fichier Python courant depuis l'interface
+- renommage d'identifiants (snake_case, PascalCase, PEP8)
+- personnalisation de l'interface (thème, couleurs)
+- Scratch Pad et macros
 
 ## 2) Lancement en développement
 
@@ -69,6 +73,31 @@ python main.py
 - séparateur vertical entre éditeur (haut) et terminal (bas)
 - redimensionnement à la souris via `PanedWindow`
 
+### 4.6 Exécution de code
+
+- lancement du script Python de l'onglet courant via le menu Run
+- sortie affichée dans le terminal intégré de l'onglet
+
+### 4.7 Renommage d'identifiants
+
+- renommage des fonctions vers `snake_case`
+- renommage des classes vers `PascalCase`
+- renommage des variables vers `snake_case`
+- action globale `Rename to PEP8` (fonctions, classes, variables)
+
+### 4.8 Personnalisation
+
+- changement de thème clair/sombre
+- changement de couleur de fond
+- changement de couleur du texte
+
+### 4.9 Outils complémentaires
+
+- `Go to Line`
+- indentation et désindentation de région
+- Scratch Pad (bloc-notes temporaire)
+- macros personnalisées (création de boutons de raccourcis)
+
 ## 5) Build exécutable avec PyInstaller
 
 ### 5.1 Build Linux
@@ -120,7 +149,30 @@ pyinstaller PurCode.spec
 - Ctrl+Q: Quitter proprement (avec vérification des onglets modifiés)
 - Ctrl+F: Search
 - Ctrl+H: Replace
+- Ctrl+G: Go to Line
 - Ctrl+Z: Undo
 - Ctrl+Y: Redo
 - Ctrl+A: Select All
+- Ctrl+]: Indent Region
+- Ctrl+[: Dedent Region
+
+## 8) Menus disponibles
+
+- File : gestion des onglets/fichiers
+- Edit : recherche, remplacement, macros, édition
+- Format : indentation et renommage d'identifiants
+- Run : exécution du code
+- Options : Scratch Pad
+- Personnalisation : thème, couleur de fond, couleur du texte
+
+## 9) CI/CD GitLab
+
+Le projet contient un pipeline GitLab dans `.gitlab-ci.yml` qui automatise la génération de l'exécutable.
+
+Après chaque pipeline réussi :
+1. aller dans **Deployments** → **Pipelines** (ou **CI/CD** → **Pipelines**)
+3. Cliquer sur le dernier pipeline réussi
+4. Cliquer sur l'onglet **Artifacts**
+5. Télécharge `PurCode` (l'exécutable Linux)
+
 
