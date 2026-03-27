@@ -1,0 +1,12 @@
+image: python:3.11
+
+build:
+  script:
+    - pip install --upgrade pip
+    - pip install -r requirements.txt
+    - python -m py_compile main.py
+    - pyinstaller --onefile --windowed --name PurCode --add-data "couleurs.json:." --add-data "Thèmes:Thèmes" main.py
+    - test -f dist/PurCode && echo "✓ Executable généré avec succès"
+  artifacts:
+    paths:
+      - dist/PurCode
