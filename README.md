@@ -173,6 +173,6 @@ Après chaque pipeline réussi :
 1. aller dans **Deployments** → **Pipelines** (ou **CI/CD** → **Pipelines**)
 3. Cliquer sur le dernier pipeline réussi
 4. Cliquer sur l'onglet **Artifacts**
-5. Télécharge `PurCode` (l'exécutable Linux)
+5. Télécharge `PurCode` executable linux : [Purcode Last Verison](https://gitlab.info.uqam.ca/furman.michel/inm5151/-/jobs/artifacts/main/download?job=build)
 
 
