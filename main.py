@@ -7,6 +7,7 @@ from os.path import basename
 import subprocess
 import threading
 import os
+import sys
 import tkinter as tk
 import keyboard
 
@@ -19,9 +20,15 @@ from idlelib.percolator import Percolator
 # limiter les curseurs trop grands sous Linux/X11.
 os.environ.setdefault("XCURSOR_SIZE", "24")
 
+
+def resource_path(relative_path):
+    """resoud le chemin de la ressource utile le PyInstaller onefile. continue de fonctionner pour le dev mode """
+    base_path = getattr(sys, "_MEIPASS", os.path.abspath(".")) # si PyInstaller alors le _MEIPASS : dossier temporaire sinon dossier acctuel
+    return os.path.join(base_path, relative_path)
+
 root = Tk()
 
-root.tk.call('source', 'Thèmes/Azure-ttk-theme-main/azure.tcl')
+root.tk.call('source', resource_path('Thèmes/Azure-ttk-theme-main/azure.tcl'))
 root.tk.call('set_theme', 'light')
 root.geometry("600x400")
 root.title("PurCode")
@@ -49,7 +56,7 @@ notebook = ttk.Notebook(root)
 notebook.pack(expand=True, fill='both')
 
 # On load un fichier json avec les couleurs qu'on veut utiliser
-with open('couleurs.json', 'r') as file:
+with open(resource_path('couleurs.json'), 'r', encoding='utf-8') as file:
     colors = json.load(file)
 json.dumps(colors)
 
