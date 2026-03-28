@@ -398,8 +398,11 @@ def newTab():
             terminal.insert(END, "\n", "output")
             def run_cmd():
                 try:
+                    # Handle clear command specially
+                    if command.strip() == "clear":
+                        terminal.delete("1.0", END)
                     # Handle cd command specially
-                    if command.strip().startswith("cd "):
+                    elif command.strip().startswith("cd "):
                         path = command.strip()[3:].strip()
                         try:
                             new_path = os.path.expanduser(path)
