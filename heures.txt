@@ -22,3 +22,7 @@ Amar, compatibilité des thèmes avec la coloration syntaxique 3h
 Amar, raccourcis personalisés 4h
 Jules, Fix undo Redo + taille plus coherente fenetres 1h30
 Jules, inednt / dedent section 2h
+
+Sprint 3
+
+Hugo, setup autocomplete, 2h

@@ -1,3 +1,6 @@
+from idlelib.percolator import Percolator
+from idlelib.colorizer import ColorDelegator
+import re
 from tkinter import *
 from tkinter import filedialog, messagebox, simpledialog, ttk
 from tkinter import TclError
@@ -10,11 +13,7 @@ import os
 import sys
 import tkinter as tk
 import keyboard
-
-import re
-
-from idlelib.colorizer import ColorDelegator
-from idlelib.percolator import Percolator
+import keyword
 
 
 # limiter les curseurs trop grands sous Linux/X11.
@@ -23,8 +22,10 @@ os.environ.setdefault("XCURSOR_SIZE", "24")
 
 def resource_path(relative_path):
     """resoud le chemin de la ressource utile le PyInstaller onefile. continue de fonctionner pour le dev mode """
-    base_path = getattr(sys, "_MEIPASS", os.path.abspath(".")) # si PyInstaller alors le _MEIPASS : dossier temporaire sinon dossier acctuel
+    base_path = getattr(sys, "_MEIPASS", os.path.abspath(
+        "."))  # si PyInstaller alors le _MEIPASS : dossier temporaire sinon dossier acctuel
     return os.path.join(base_path, relative_path)
+
 
 root = Tk()
 
@@ -32,6 +33,9 @@ root.tk.call('source', resource_path('Thèmes/Azure-ttk-theme-main/azure.tcl'))
 root.tk.call('set_theme', 'light')
 root.geometry("600x400")
 root.title("PurCode")
+
+suggestions_list = tk.Listbox(root, height=6)
+# suggestions_list.bind("<<ListboxSelect>>", on_select)
 
 
 def create_widget(parent, widget_type, **options):
@@ -46,7 +50,7 @@ button_frame = create_widget(
     highlightbackground='black',
     highlightthickness=2,
     relief=tk.RAISED,
-    
+
 )
 
 button_frame.pack(expand=True, fill='both')
@@ -73,8 +77,7 @@ working_directories = {}
 
 current_background = ""
 
-INDENT_WIDTH = 4 # espace indentation
-
+INDENT_WIDTH = 4  # espace indentation
 
 
 def get_current_tab():
@@ -108,11 +111,11 @@ def enable_syntax_highlighting(text_widget):
 
     # 1) Percolator intercepte les insert/delete du widget Text.
     percolator = Percolator(text_widget)
-    
+
     # 2) ColorDelegator analyse le texte Python (keyword, string, comment, ...).
     colorizer = ColorDelegator()
     # ColorDelegator marque une zone modifiée (tag TODO), puis recolore cette zone et son contexte syntaxique.
-    
+
     # On retire le fond par défaut pour le remplacer par celui appliqué par le thème
     remove_background(text_widget, colorizer)
 
@@ -126,7 +129,7 @@ def enable_syntax_highlighting(text_widget):
 
 def disable_syntax_highlighting():
     """desactive la coloration syntaxique IDLE sur un widget Text."""
-    for text in syntax_percolators :
+    for text in syntax_percolators:
         syntax_percolators[text].close()
     syntax_percolators.clear()
 
@@ -163,29 +166,29 @@ def update_terminal_prompt(text_widget):
     terminal = terminal_widgets.get(text_widget)
     if terminal is None:
         return
-    
+
     # Trouver l'indice de l'onglet courant
     current_index, current_text = get_current_tab()
     if current_text != text_widget:
         return
-    
+
     # Obtenir la dernière ligne pour remplacer le prompt
     last_line = terminal.get("end-2c linestart", END)
     if last_line.strip():  # Seulement s'il y a du contenu
         # Trouver et remplacer le prompt sur la dernière ligne
         line_start = terminal.index("end-2c linestart")
         line_end = terminal.index("end-1c")
-        
+
         # Obtenir l'ancien prompt et extraire juste la partie commande
         old_content = terminal.get(line_start, line_end)
-        
+
         # Generate new prompt
         if filenames[current_index]:
             file_path = filenames[current_index]
             new_prompt = f"$ {file_path} "
         else:
             new_prompt = f"$ {os.getcwd()} "
-        
+
         # Remplacer l'ancien prompt par le nouveau
         if "$ " in old_content:
             parts = old_content.split("$ ", 1)
@@ -196,11 +199,13 @@ def update_terminal_prompt(text_widget):
 
 
 def auto_indent_on_return(event):
-   
-    text_widget = event.widget # recupere la zone de texte courante
 
-    line_start = text_widget.index("insert linestart") # position debut de la ligne courante (insert -> curseur | linestart -> debut ligne)
-    line_before_cursor = text_widget.get(line_start, "insert") # de debut de ligne à fin : c'est  la ligne avant le saut de ligne
+    text_widget = event.widget  # recupere la zone de texte courante
+
+    # position debut de la ligne courante (insert -> curseur | linestart -> debut ligne)
+    line_start = text_widget.index("insert linestart")
+    # de debut de ligne à fin : c'est  la ligne avant le saut de ligne
+    line_before_cursor = text_widget.get(line_start, "insert")
 
     # Reprend l'indentation actuelle (espaces/tabs en debut de ligne).
     current_indent = ""
@@ -208,7 +213,7 @@ def auto_indent_on_return(event):
         if char in (" ", "\t"):
             current_indent += char
         else:
-            break # si on tombe sur une chaine complete (debut du vrai code)
+            break  # si on tombe sur une chaine complete (debut du vrai code)
 
     ligne_clean_esp = line_before_cursor.strip()
     next_indent = current_indent
@@ -241,27 +246,32 @@ def enable_auto_close_pairs(text_widget):
         '"': '"',
     }
 
-    def on_keypress(event): # appelé a chaque touche préssé
-        ouverture = event.char # caractere frappe
+    def on_keypress(event):  # appelé a chaque touche préssé
+        ouverture = event.char  # caractere frappe
         if ouverture not in pairs:
             return None
 
         fermeture = pairs[ouverture]
 
         # Si du texte est selectionne -> on l'entoure avec la paire.
-        try: # on esseye de lire une selection si elle existe
+        try:  # on esseye de lire une selection si elle existe
             sel_start = text_widget.index("sel.first")
             sel_end = text_widget.index("sel.last")
             selected_text = text_widget.get(sel_start, sel_end)
-            text_widget.delete(sel_start, sel_end) # on supprime la selection
-            text_widget.insert(sel_start, ouverture + selected_text + fermeture) # on recréer le texte avec ouverture et fermeture
-            text_widget.mark_set("insert", f"{sel_start}+{len(selected_text) + 2}c") # positionner curseur à la fin (+2 -> les nouveau caracteres integre)
+            text_widget.delete(sel_start, sel_end)  # on supprime la selection
+            # on recréer le texte avec ouverture et fermeture
+            text_widget.insert(sel_start, ouverture +
+                               selected_text + fermeture)
+            # positionner curseur à la fin (+2 -> les nouveau caracteres integre)
+            text_widget.mark_set(
+                "insert", f"{sel_start}+{len(selected_text) + 2}c")
         except TclError:
-            # Sinon : inserer ouverture fermeture 
+            # Sinon : inserer ouverture fermeture
             text_widget.insert("insert", ouverture + fermeture)
-            text_widget.mark_set("insert", "insert-1c") # reculer le curseur d'un pour aller au millieur
+            # reculer le curseur d'un pour aller au millieur
+            text_widget.mark_set("insert", "insert-1c")
 
-        return "break" # bloquer l'insertion du caractere par defaut 
+        return "break"  # bloquer l'insertion du caractere par defaut
 
     text_widget.bind("<KeyPress>", on_keypress, add="+")
 
@@ -269,31 +279,30 @@ def enable_auto_close_pairs(text_widget):
 def newTab():
     onglet = Frame(notebook)
 
-#onglet -> conteneur Tikinter(Frame) : on place à l'interieur avec grid
+# onglet -> conteneur Tikinter(Frame) : on place à l'interieur avec grid
 #   dans onget à row 0, col 0 --> split_view (PanedWindow vertical)
 
-
-    # Separation verticale redimensionnable a la souris 
+    # Separation verticale redimensionnable a la souris
     onglet.grid_rowconfigure(0, weight=1)
     onglet.grid_columnconfigure(0, weight=1)
 
-    split_view = PanedWindow(onglet, orient=VERTICAL, sashrelief=RAISED, sashwidth=8) # separateur vertical
-    split_view.grid(row=0, column=0, sticky="nsew") # place le separateur
+    split_view = PanedWindow(
+        onglet, orient=VERTICAL, sashrelief=RAISED, sashwidth=8)  # separateur vertical
+    split_view.grid(row=0, column=0, sticky="nsew")  # place le separateur
 
     editor_container = Frame(split_view)
     terminal_container = Frame(split_view)
 
     # rendre les deux zones extensibles ( si on grandit la fenetre de l'app)
-    editor_container.grid_rowconfigure(0, weight=1) 
+    editor_container.grid_rowconfigure(0, weight=1)
     editor_container.grid_columnconfigure(1, weight=1)
 
     terminal_container.grid_rowconfigure(0, weight=1)
     terminal_container.grid_columnconfigure(0, weight=1)
 
-    split_view.add(editor_container, minsize=120) # ajoute cette zone dans le panelWindow
+    # ajoute cette zone dans le panelWindow
+    split_view.add(editor_container, minsize=120)
     split_view.add(terminal_container, minsize=90)
-
-    
 
     line_numbers = Text(  # création du widget pour les num de ligne
         editor_container,  # créer dans la zone editeur
@@ -309,34 +318,36 @@ def newTab():
     # placer vertical (nord-Sud) a 0 0
     line_numbers.grid(row=0, column=0, sticky="ns")
 
-    text = Text(editor_container, undo=True, autoseparators=False, # on gere nous meme les bloc pour pas interferer avec le colorateur syntaxique
+    text = Text(editor_container, undo=True, autoseparators=False,  # on gere nous meme les bloc pour pas interferer avec le colorateur syntaxique
                 maxundo=-1)  # la zone d'edition d'un onglet
-    
+
     # Affiche une tabulation comme 4 espaces dans ce widget.
-    text_font = tkfont.Font(font=text.cget("font")) # créer un objet font
-    text.configure(tabs=(text_font.measure(" " * INDENT_WIDTH),)) # calcule la taille en pixel d'une indentation puis donne cette taille à \t
+    text_font = tkfont.Font(font=text.cget("font"))  # créer un objet font
+    # calcule la taille en pixel d'une indentation puis donne cette taille à \t
+    text.configure(tabs=(text_font.measure(" " * INDENT_WIDTH),))
 
     # placer zone de texte dans colonne 1
     text.grid(row=0, column=1, sticky="nsew")
-    
-    #tag qui permet de savoir quel widget choisir
+
+    # tag qui permet de savoir quel widget choisir
     text.is_text = True
 
     # Terminal
-    terminal = Text(terminal_container, background='black', foreground='white', font=('Courier', 10), insertbackground='white')
+    terminal = Text(terminal_container, background='black', foreground='white', font=(
+        'Courier', 10), insertbackground='white')
     terminal.grid(row=0, column=0, sticky="nsew")
-    
+
     # Configurer les couleurs du terminal avec des étiquettes
     terminal.tag_config("prompt", foreground="#00ff00")  # Green for prompts
     terminal.tag_config("output", foreground="white")    # White for output
 
-    scrollbar = ttk.Scrollbar(editor_container, orient="vertical")  # créer la scoll-barr
+    scrollbar = ttk.Scrollbar(
+        editor_container, orient="vertical")  # créer la scoll-barr
     scrollbar.grid(row=0, column=2, sticky="ns")  # la positionne
 
-    terminal_scrollbar = ttk.Scrollbar(terminal_container, orient="vertical", command=terminal.yview)
+    terminal_scrollbar = ttk.Scrollbar(
+        terminal_container, orient="vertical", command=terminal.yview)
     terminal_scrollbar.grid(row=0, column=1, sticky="ns")
-    
-    
 
     def sync_scroll(first, last):  # appelé quand le texte se deplace
         scrollbar.set(first, last)  # met a jour position scollbarr
@@ -365,24 +376,29 @@ def newTab():
 
     terminal.configure(yscrollcommand=terminal_scrollbar.set)
 
+    # binding pour la suggestion d'autocompletion
+    text.bind("<KeyRelease>", autocomplete_suggestion)
     # Processus du shell du terminal
     terminal_process = [None]
     command_history = []
-    history_index = [-1]  # Utiliser une liste pour permettre la modification dans les fonctions imbriquées
-    current_working_directory = [os.getcwd()]  # Tracker du répertoire de travail actuel
-    
+    # Utiliser une liste pour permettre la modification dans les fonctions imbriquées
+    history_index = [-1]
+    # Tracker du répertoire de travail actuel
+    current_working_directory = [os.getcwd()]
+
     # Ajouter aux listes en premier pour que get_prompt() puisse accéder aux indices
     text_widgets.append(text)
     line_number_widgets[text] = line_numbers
     terminal_widgets[text] = terminal
-    working_directories[text] = os.getcwd()  # Tracker du répertoire de travail actuel
+    # Tracker du répertoire de travail actuel
+    working_directories[text] = os.getcwd()
     filenames.append(None)  # pas de nom au debut
-    
+
     current_tab_index = len(text_widgets) - 1
-    
+
     def get_prompt():
         return f"$ {working_directories.get(text, os.getcwd())} "
-    
+
     terminal.config(state="normal")
     terminal.insert(END, get_prompt(), "prompt")
 
@@ -390,7 +406,7 @@ def newTab():
         prompt_text = get_prompt()
         line_start = terminal.index("end-2c linestart")
         line_content = terminal.get(line_start, "end-1c")
-        
+
         # Extraire la commande après le prompt
         if prompt_text in line_content:
             command = line_content.replace(prompt_text, "").strip()
@@ -403,6 +419,7 @@ def newTab():
             command_history.append(command)
             history_index[0] = -1  # Réinitialiser l'indice de l'historique
             terminal.insert(END, "\n", "output")
+
             def run_cmd():
                 try:
                     # Handle cd command specially
@@ -411,12 +428,14 @@ def newTab():
                         try:
                             new_path = os.path.expanduser(path)
                             if not os.path.isabs(new_path):
-                                new_path = os.path.join(working_directories.get(text, os.getcwd()), new_path)
+                                new_path = os.path.join(
+                                    working_directories.get(text, os.getcwd()), new_path)
                             new_path = os.path.abspath(new_path)
                             if os.path.isdir(new_path):
                                 working_directories[text] = new_path
                             else:
-                                terminal.insert(END, f"cd: no such file or directory: {path}\n", "output")
+                                terminal.insert(
+                                    END, f"cd: no such file or directory: {path}\n", "output")
                         except Exception as e:
                             terminal.insert(END, f"cd: error: {e}\n", "output")
                     elif command.strip() == "cd":
@@ -424,9 +443,11 @@ def newTab():
                         working_directories[text] = os.path.expanduser("~")
                     else:
                         # Execute regular command in current working directory
-                        result = subprocess.run(command, shell=True, capture_output=True, text=True, timeout=30, cwd=working_directories.get(text, os.getcwd()))
+                        result = subprocess.run(command, shell=True, capture_output=True,
+                                                text=True, timeout=30, cwd=working_directories.get(text, os.getcwd()))
                         output = result.stdout + result.stderr
-                        terminal.insert(END, output if output else "", "output")
+                        terminal.insert(
+                            END, output if output else "", "output")
                 except subprocess.TimeoutExpired:
                     terminal.insert(END, "[Command timed out]\n", "output")
                 except Exception as e:
@@ -444,16 +465,16 @@ def newTab():
         """Show previous command from history."""
         if not command_history:
             return "break"
-        
+
         prompt_text = get_prompt()
         line_start = terminal.index("end-2c linestart")
         line_end = terminal.index("end-1c")
-        
+
         # Passer à l'élément d'historique suivant
         if history_index[0] < len(command_history) - 1:
             history_index[0] += 1
             command = command_history[-(history_index[0] + 1)]
-            
+
             # Remplacer le contenu de la ligne actuelle par la commande d'historique
             terminal.delete(line_start, line_end)
             terminal.insert(line_start, prompt_text, "prompt")
@@ -465,11 +486,11 @@ def newTab():
         """Show next command from history."""
         if not command_history:
             return "break"
-        
+
         prompt_text = get_prompt()
         line_start = terminal.index("end-2c linestart")
         line_end = terminal.index("end-1c")
-        
+
         # Passer à l'élément d'historique précédent ou effacer la ligne
         if history_index[0] > 0:
             history_index[0] -= 1
@@ -481,27 +502,27 @@ def newTab():
             history_index[0] = -1
             terminal.delete(line_start, line_end)
             terminal.insert(line_start, prompt_text, "prompt")
-        
+
         terminal.see(END)
         return "break"
 
     terminal.bind("<Return>", execute_command)
     terminal.bind("<Up>", handle_up_arrow)
     terminal.bind("<Down>", handle_down_arrow)
-    
+
     def protect_terminal(event=None):
         """Empêcher la modification des commandes précédentes et du prompt. Seule la modification après le prompt est autorisée."""
         line_start = terminal.index("end-2c linestart")
         cursor_index = terminal.index("insert")
-        
+
         # Si le curseur est avant la ligne actuelle, empêcher l'action
         if terminal.compare(cursor_index, "<", line_start):
             return "break"
-        
+
         # Obtenir le texte du prompt pour déterminer où il finit
         prompt_text = get_prompt()
         prompt_end_index = terminal.index(f"{line_start}+{len(prompt_text)}c")
-        
+
         # Empêcher la suppression si elle affecterait le prompt
         if event.keysym == "BackSpace":
             # BackSpace supprime le caractère avant le curseur
@@ -513,26 +534,27 @@ def newTab():
             # Empêcher si le curseur est avant ou au prompt end
             if terminal.compare(cursor_index, "<", prompt_end_index):
                 return "break"
-        
+
         return None  # Autoriser l'action
-    
+
     def prevent_key_edit(event=None):
         """Empêcher la saisie dans les anciennes lignes - rediriger le curseur à la fin."""
         line_start = terminal.index("end-2c linestart")
         cursor_index = terminal.index("insert")
-        
+
         # Si on essaie d'éditer avant la ligne actuelle, déplacer le curseur à la fin
         if terminal.compare(cursor_index, "<", line_start):
             terminal.mark_set("insert", END)
             return "break"
-        
+
         return None
-    
+
     # Bind protection to common editing keys
     terminal.bind("<BackSpace>", protect_terminal)
     terminal.bind("<Delete>", protect_terminal)
-    terminal.bind("<Control-h>", protect_terminal)  # Ctrl+H is backspace on some systems
-    
+    # Ctrl+H is backspace on some systems
+    terminal.bind("<Control-h>", protect_terminal)
+
     # Empêcher la saisie dans les anciennes lignes en redirigeant vers la fin
     terminal.bind("<KeyPress>", prevent_key_edit, add="+")
 
@@ -554,12 +576,12 @@ def newTab():
             root.after_idle(lambda: update_line_numbers(tw))
             root.after_idle(lambda: tw.edit_separator())
         text.bind(sequence, on_text_change_event, add="+")
-    
+
     # Ajouter un séparateur après chaque frappe de caractère pour bien délimiter les actions
     def on_char_input(event):
         # Ajouter un séparateur après l'insertion du caractère
         root.after_idle(lambda: text.edit_separator())
-    
+
     text.bind("<KeyPress>", on_char_input, add="+")
 
     text.bind("<Return>", auto_indent_on_return)
@@ -816,12 +838,15 @@ def go_to_line_action(event=None):
 
     if line_number is None:
         return "break"
-    
-    # format ligne.colonne. 
+
+    # format ligne.colonne.
     target_index = f"{line_number}.0"
-    current_text.mark_set("insert", target_index) # placer le curseur à la ligne voulu
-    current_text.tag_remove("sel", "1.0", END) # supprimer le surlignement si on en a 
-    current_text.see(target_index) # faire defiler l'editeur à la ligne voulu pour qu'on le voit 
+    # placer le curseur à la ligne voulu
+    current_text.mark_set("insert", target_index)
+    # supprimer le surlignement si on en a
+    current_text.tag_remove("sel", "1.0", END)
+    # faire defiler l'editeur à la ligne voulu pour qu'on le voit
+    current_text.see(target_index)
     current_text.focus_set()
     return "break"
 
@@ -878,15 +903,16 @@ def _get_selected_region_bounds(text_widget):
     """Retourne les bornes de region a traiter (selection ou ligne courante)."""
     try:
         start = text_widget.index("sel.first linestart")
-        end = text_widget.index("sel.last") # position fin de selec
+        end = text_widget.index("sel.last")  # position fin de selec
         if not end:
             raise TclError("empty selection end index")
 
         has_selection = True
-        end = text_widget.index(f"{end} lineend") # aller en fin de ligne
+        end = text_widget.index(f"{end} lineend")  # aller en fin de ligne
     except TclError:
         start = text_widget.index("insert linestart")
-        end = text_widget.index("insert lineend") # si pas de selection prend la fin de ligne
+        # si pas de selection prend la fin de ligne
+        end = text_widget.index("insert lineend")
         has_selection = False
 
     return start, end, has_selection
@@ -894,14 +920,14 @@ def _get_selected_region_bounds(text_widget):
 
 def _replace_region_and_restore_selection(text_widget, start, end, new_text, keep_selection):
     """Remplace une region et restaure la selection si necessaire."""
-    text_widget.edit_separator() # ce remplacement sera une seule action Ctrl+Z
-    text_widget.delete(start, end) # delete tt entre start et end
-    text_widget.insert(start, new_text) #  insert le new text
+    text_widget.edit_separator()  # ce remplacement sera une seule action Ctrl+Z
+    text_widget.delete(start, end)  # delete tt entre start et end
+    text_widget.insert(start, new_text)  # insert le new text
     new_end = text_widget.index(f"{start}+{len(new_text)}c")
 
-    text_widget.tag_remove("sel", "1.0", END) # enlever la selection 
+    text_widget.tag_remove("sel", "1.0", END)  # enlever la selection
     if keep_selection:
-        text_widget.tag_add("sel", start, new_end) # la garder
+        text_widget.tag_add("sel", start, new_end)  # la garder
 
 
 def indent_region(event=None):
@@ -913,8 +939,10 @@ def indent_region(event=None):
     region_text = current_text.get(start, end)
     indent_unit = "\t"
 
-    indented_text = "\n".join(indent_unit + line for line in region_text.split("\n"))
-    _replace_region_and_restore_selection(current_text, start, end, indented_text, has_selection)
+    indented_text = "\n".join(
+        indent_unit + line for line in region_text.split("\n"))
+    _replace_region_and_restore_selection(
+        current_text, start, end, indented_text, has_selection)
 
     current_text.focus_set()
     current_text.see(start)
@@ -936,8 +964,10 @@ def dedent_region(event=None):
             return line[INDENT_WIDTH:]
         return line
 
-    dedented_text = "\n".join(remove_one_indent(line) for line in region_text.split("\n"))
-    _replace_region_and_restore_selection(current_text, start, end, dedented_text, has_selection)
+    dedented_text = "\n".join(remove_one_indent(line)
+                              for line in region_text.split("\n"))
+    _replace_region_and_restore_selection(
+        current_text, start, end, dedented_text, has_selection)
 
     current_text.focus_set()
     current_text.see(start)
@@ -1017,45 +1047,45 @@ def run_code():
     current_index, current_text = get_current_tab()
     if current_text is None:
         return
-    
+
     terminal = terminal_widgets.get(current_text)
     if terminal is None:
         return
-    
+
     filename = filenames[current_index]
-    
+
     # Si le fichier n'a pas été sauvegardé, on le sauvegarde d'abord
     if filename is None:
         if not saveAs():
             return
         filename = filenames[current_index]
-    
+
     # Créer la commande pour exécuter le fichier Python
     command = f"python3 {filename}"
-    
+
     # Ajouter la commande au terminal et l'exécuter
     terminal.config(state="normal")
-    
+
     # Obtenir le prompt courant
     prompt_text = f"$ {working_directories.get(current_text, os.getcwd())} "
     if filename:
         prompt_text = f"$ {filename} "
-    
+
     # Insérer le prompt et la commande
     terminal.insert(END, prompt_text, "prompt")
     terminal.insert(END, command, "output")
     terminal.insert(END, "\n")
-    
+
     # Récupérer les informations nécessaires
     line_start = terminal.index("end-2c linestart")
-    
+
     # Exécuter la commande
     terminal.config(state="normal")
-    
+
     # Simuler l'exécution en appelant execute_command
     import subprocess
     import threading
-    
+
     def run_cmd():
         try:
             result = subprocess.run(
@@ -1065,13 +1095,13 @@ def run_code():
                 capture_output=True,
                 text=True
             )
-            
+
             terminal.config(state="normal")
             if result.stdout:
                 terminal.insert(END, result.stdout, "output")
             if result.stderr:
                 terminal.insert(END, result.stderr, "output")
-            
+
             # Ajouter un nouveau prompt à la fin
             terminal.insert(END, f"\n{prompt_text}", "prompt")
             terminal.config(state="normal")
@@ -1081,7 +1111,7 @@ def run_code():
             terminal.insert(END, f"Erreur: {str(e)}\n", "output")
             terminal.insert(END, f"\n{prompt_text}", "prompt")
             terminal.see(END)
-    
+
     thread = threading.Thread(target=run_cmd, daemon=True)
     thread.start()
     terminal.see(END)
@@ -1090,14 +1120,13 @@ def run_code():
 def theme_switch(theme):
     disable_syntax_highlighting()
     root.tk.call('set_theme', theme)
-    if theme == "dark" :
+    if theme == "dark":
         current_background = "#333333"
 
-    if theme == "light" :
+    if theme == "light":
         current_background = "#f0f0f0"
 
-
-    for text in text_widgets :
+    for text in text_widgets:
         enable_syntax_highlighting(text)
         line_number_widgets[text].config(bg=current_background)
 
@@ -1119,7 +1148,7 @@ def background_color_switch(color):
     disable_syntax_highlighting()
     root.tk.call('set_background', color)
 
-    for text in text_widgets :
+    for text in text_widgets:
         enable_syntax_highlighting(text)
         line_number_widgets[text].config(bg=color)
 
@@ -1140,7 +1169,7 @@ def text_color_switch(color):
     disable_syntax_highlighting()
     root.tk.call('set_text', color)
 
-    for text in text_widgets :
+    for text in text_widgets:
         enable_syntax_highlighting(text)
 
 
@@ -1154,73 +1183,98 @@ def open_text_colors_window():
                             command=lambda: text_color_switch(colors["red"])).pack(pady=5)
     button_blue = ttk.Button(new_theme_window, text="Bleu",
                              command=lambda: text_color_switch(colors["blue"])).pack(pady=5)
-    
+
+
 def renommer_identifiants(pattern, to_case_func):
     current_index, current_text = get_current_tab()
 
     start = "1.0"
     renames = {}
-    
+
     while True:
         pos = current_text.search(r"^", start, stopindex=END, regexp=True)
         if not pos:
             break
-        
+
         line_end = current_text.index(f"{pos} lineend")
         line_text = current_text.get(pos, line_end)
-        
+
         match = re.search(pattern, line_text)
         if match:
             old_name = match.group(1)
             new_name = to_case_func(old_name)
-            
+
             if old_name != new_name:
                 renames[old_name] = new_name
 
         start = f"{line_end}+1c"
-        
+
         print(f"renames trouvés: {renames}")
-        
+
     for ancien, nouveau in renames.items():
         start = "1.0"
         while True:
-            pos = current_text.search(rf"\m{re.escape(ancien)}\M", start, stopindex=END, regexp=True)
+            pos = current_text.search(
+                rf"\m{re.escape(ancien)}\M", start, stopindex=END, regexp=True)
             if not pos:
                 break
-            
+
             end = f"{pos}+{len(ancien)}c"
             current_text.delete(pos, end)
             current_text.insert(pos, nouveau)
-            
+
             start = f"{pos}+{len(nouveau)}c"
 
     update_line_numbers(current_text)  # modification probable donc recalcul
-    
+
+
 def to_snake_case(name):
     # camelCase / PascalCase → snake_case
     s = re.sub(r'([A-Z]+)([A-Z][a-z])', r'\1_\2', name)
     s = re.sub(r'([a-z\d])([A-Z])', r'\1_\2', s)
     return s.lower()
 
+
 def to_pascal_case(name):
     return ''.join(word.capitalize() for word in name.split('_'))
+
 
 def to_upper_snake_case(name):
     return to_snake_case(name).upper()
 
+
 def renommer_fonctions():
-    renommer_identifiants(r"def\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(", to_snake_case)
+    renommer_identifiants(
+        r"def\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(", to_snake_case)
+
 
 def renommer_classes():
     renommer_identifiants(r"class\s+([A-Za-z_][A-Za-z0-9_]*)", to_pascal_case)
 
+
 def renommer_variables():
-    renommer_identifiants(r"(?<![.\w])([a-z][a-zA-Z0-9]*[A-Z][a-zA-Z0-9_]*)\s*=(?!=)", to_snake_case)
-    
+    renommer_identifiants(
+        r"(?<![.\w])([a-z][a-zA-Z0-9]*[A-Z][a-zA-Z0-9_]*)\s*=(?!=)", to_snake_case)
+
+
 def renommer_pep8():
     renommer_fonctions()
     renommer_classes()
     renommer_variables()
+
+
+def update_suggestions():
+    suggestions_list.delete(0, END)
+
+    for item in keyword.kwlist:
+        suggestions_list.insert(END, item)
+
+    for item in keyword.softkwlist:
+        suggestions_list.insert(END, item)
+
+
+def autocomplete_suggestion(e):
+    update_suggestions()
 
 
 def open_macros_window():
@@ -1247,11 +1301,11 @@ def macros(text):
 
 
 def set_macros(str, name):
-    bouton = ttk.Button (button_frame, text=name, command=lambda: (macros(str))
-    )
+    bouton = ttk.Button(button_frame, text=name, command=lambda: (macros(str))
+                        )
     bouton.pack(side=tk.LEFT)
 
-    
+
 # Menu simple
 
 
@@ -1271,6 +1325,7 @@ def toggle_scratch_pad():
         _scratchpad_window.geometry("400x300")
         scratch_text = Text(_scratchpad_window, undo=True)
         scratch_text.pack(expand=True, fill='both')
+
         def on_close():
             scratchpad_var.set(False)
             _scratchpad_window.destroy()
@@ -1344,9 +1399,11 @@ formatmenu.add_command(label="Comment Out Region",
                        command=lambda: not_implemented("Comment Out Region"))
 formatmenu.add_command(label="Uncomment Region",
                        command=lambda: not_implemented("Uncomment Region"))
-formatmenu.add_command(label="snake_case functions", command=renommer_fonctions)
+formatmenu.add_command(label="snake_case functions",
+                       command=renommer_fonctions)
 formatmenu.add_command(label="PascalCase classes", command=renommer_classes)
-formatmenu.add_command(label="snake_case variables", command=renommer_variables)
+formatmenu.add_command(label="snake_case variables",
+                       command=renommer_variables)
 formatmenu.add_command(label="Rename to PEP8", command=renommer_pep8)
 menubar.add_cascade(label="Format", menu=formatmenu)
 
@@ -1364,7 +1421,8 @@ optionsmenu.add_command(label="Configure editeur",
                         command=lambda: not_implemented("Configure editeur"))
 optionsmenu.add_command(label="Show Line Numbers",
                         command=lambda: not_implemented("Show Line Numbers"))
-optionsmenu.add_checkbutton(label="Scratch Pad", variable=scratchpad_var, command=toggle_scratch_pad)
+optionsmenu.add_checkbutton(
+    label="Scratch Pad", variable=scratchpad_var, command=toggle_scratch_pad)
 menubar.add_cascade(label="Options", menu=optionsmenu)
 
 # ----- Window -----
@@ -1391,7 +1449,7 @@ root.config(menu=menubar)
 
 # ----- Macros -----
 
-
+# bindings de autocomplete
 
 
 # boutton 2 c'est le clique molette
