@@ -75,6 +75,42 @@ current_background = ""
 
 INDENT_WIDTH = 4 # espace indentation
 
+# Debounce timers for indent guides (one per text widget)
+_guide_timers = {}
+
+
+def update_indent_guides(text_widget):
+    """Tag the first character of each indent level in leading whitespace.
+    The tag background creates a vertical stripe effect similar to VS Code indent guides."""
+    text_widget.tag_remove("indent_guide", "1.0", END)
+    total_lines = int(text_widget.index("end-1c").split(".")[0])
+    for line_num in range(1, total_lines + 1):
+        line_text = text_widget.get(f"{line_num}.0", f"{line_num}.end")
+        col = 0
+        space_run = 0
+        for ch in line_text:
+            if ch == "\t":
+                text_widget.tag_add("indent_guide",
+                                    f"{line_num}.{col}", f"{line_num}.{col + 1}")
+                col += 1
+                space_run = 0
+            elif ch == " ":
+                if space_run % INDENT_WIDTH == 0:  # first space of each group
+                    text_widget.tag_add("indent_guide",
+                                        f"{line_num}.{col}", f"{line_num}.{col + 1}")
+                col += 1
+                space_run += 1
+            else:
+                break
+    text_widget.tag_lower("indent_guide")
+
+
+def schedule_indent_guides(text_widget):
+    """Debounced call to update_indent_guides (150 ms after last event)."""
+    if text_widget in _guide_timers:
+        root.after_cancel(_guide_timers[text_widget])
+    _guide_timers[text_widget] = root.after(150, lambda: update_indent_guides(text_widget))
+
 
 
 def get_current_tab():
@@ -318,7 +354,10 @@ def newTab():
 
     # placer zone de texte dans colonne 1
     text.grid(row=0, column=1, sticky="nsew")
-    
+
+    # Indent guide tag : subtle background stripe at each indent level boundary
+    text.tag_configure("indent_guide", background="#dde3f0")
+
     #tag qui permet de savoir quel widget choisir
     text.is_text = True
 
@@ -405,8 +444,11 @@ def newTab():
             terminal.insert(END, "\n", "output")
             def run_cmd():
                 try:
+                    # Handle clear command specially
+                    if command.strip() == "clear":
+                        terminal.delete("1.0", END)
                     # Handle cd command specially
-                    if command.strip().startswith("cd "):
+                    elif command.strip().startswith("cd "):
                         path = command.strip()[3:].strip()
                         try:
                             new_path = os.path.expanduser(path)
@@ -546,6 +588,7 @@ def newTab():
         def on_text_event(event, tw=text):
             # quand un envent arrive mettre a jour les lignes
             update_line_numbers(tw)
+            schedule_indent_guides(tw)
         text.bind(sequence, on_text_event, add="+")  # update imediat
 
     for sequence in ("<<Paste>>", "<<Cut>>", "<<Undo>>", "<<Redo>>", "<Return>", "<BackSpace>", "<Delete>"):
@@ -553,6 +596,7 @@ def newTab():
             # update apres l'action + ajouter un séparateur d'undo
             root.after_idle(lambda: update_line_numbers(tw))
             root.after_idle(lambda: tw.edit_separator())
+            schedule_indent_guides(tw)
         text.bind(sequence, on_text_change_event, add="+")
     
     # Ajouter un séparateur après chaque frappe de caractère pour bien délimiter les actions
@@ -578,6 +622,7 @@ def newTab():
     # Active la fermeture automatique des paires dans cet onglet.
     enable_auto_close_pairs(text)
     update_line_numbers(text)  # premiere initialisation
+    update_indent_guides(text)  # premiere initialisation guides
 
 
 def newFile():
