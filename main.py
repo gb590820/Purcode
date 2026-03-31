@@ -34,8 +34,19 @@ root.tk.call('set_theme', 'light')
 root.geometry("600x400")
 root.title("PurCode")
 
+
+def on_select_completion(event):
+    global suggestions_list
+    if not suggestions_list.curselection():
+        return
+    chosen = suggestions_list.get(suggestions_list.curselection())
+    hide_completion()
+    print(f"Selected: {chosen}")
+
+
+global suggestions_list
 suggestions_list = tk.Listbox(root, height=6)
-# suggestions_list.bind("<<ListboxSelect>>", on_select)
+suggestions_list.bind("<<ListboxSelect>>", on_select_completion)
 
 
 def create_widget(parent, widget_type, **options):
@@ -377,7 +388,7 @@ def newTab():
     terminal.configure(yscrollcommand=terminal_scrollbar.set)
 
     # binding pour la suggestion d'autocompletion
-    text.bind("<KeyRelease>", autocomplete_suggestion)
+    text.bind("<KeyRelease>", on_keyrelease_completion)
     # Processus du shell du terminal
     terminal_process = [None]
     command_history = []
@@ -1263,18 +1274,53 @@ def renommer_pep8():
     renommer_variables()
 
 
-def update_suggestions():
-    suggestions_list.delete(0, END)
+# def update_suggestions():
+    # suggestions_list.delete(0, END)
 
-    for item in keyword.kwlist:
-        suggestions_list.insert(END, item)
+    # for item in keyword.kwlist:
+    #    suggestions_list.insert(END, item)
 
-    for item in keyword.softkwlist:
-        suggestions_list.insert(END, item)
+    # for item in keyword.softkwlist:
+    #   suggestions_list.insert(END, item)
 
 
-def autocomplete_suggestion(e):
-    update_suggestions()
+# def autocomplete_suggestion(e):
+    # update_suggestions()
+
+
+def show_completion(x, y, suggestions):
+    """Display the listbox at (x, y) with given suggestions."""
+    global suggestions_list
+    suggestions_list.delete(0, tk.END)
+    for s in suggestions:
+        suggestions_list.insert(tk.END, s)
+
+    suggestions_list.place(x=x + 50, y=y + 60)
+    suggestions_list.lift()
+
+
+def hide_completion():
+    global suggestions_list
+    suggestions_list.place_forget()
+
+
+def on_keyrelease_completion(event):
+    current_index, current_text = get_current_tab()
+    cursor_index = current_text.index(tk.INSERT)
+    line, col = map(int, cursor_index.split("."))
+    line_text = current_text.get(f"{line}.0", f"{line}.{col}")
+    current_word = line_text.split()[-1] if line_text.split() else ""
+
+    matches = [kw for kw in keyword.kwlist if kw.startswith(
+        current_word) and kw != current_word]
+
+    if matches:
+        bbox = current_text.bbox(tk.INSERT)
+        if bbox:
+            x, y, _, h = bbox
+            show_completion(x, y + h, matches)
+    else:
+        hide_completion()
 
 
 def open_macros_window():
