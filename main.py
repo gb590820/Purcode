@@ -1076,7 +1076,7 @@ def run_code():
         filename = filenames[current_index]
     
     # Créer la commande pour exécuter le fichier Python
-    command = f"python3 {filename}"
+    command = f'"{sys.executable}" "{filename}"'
     
     # Ajouter la commande au terminal et l'exécuter
     terminal.config(state="normal")
