@@ -7,6 +7,7 @@ from os.path import basename
 import subprocess
 import threading
 import os
+import sys
 import tkinter as tk
 import keyboard
 
@@ -1069,7 +1070,7 @@ def run_code():
         filename = filenames[current_index]
     
     # Créer la commande pour exécuter le fichier Python
-    command = f"python3 {filename}"
+    command = f'"{sys.executable}" "{filename}"'
     
     # Ajouter la commande au terminal et l'exécuter
     terminal.config(state="normal")
