@@ -1,132 +1,181 @@
-# PurCode - Documentation Projet
+# PurCode - Documentation projet
 
-## 1) Presentation
+Télécharge `PurCode` executable linux : 
+[Purcode Last Verison](https://gitlab.info.uqam.ca/furman.michel/inm5151/-/jobs/artifacts/main/download?job=build)
 
-PurCode est un mini editeur Python base sur Tkinter.
+## 1) Présentation
 
-L'application fournit:
+PurCode est un mini éditeur Python basé sur Tkinter.
 
-- edition multi-onglets
-- numerotation de lignes
-- coloration syntaxique Python 
-- auto-indentation 
-- auto-fermeture des paires `() [] {} '' ""`
-- terminal integre par onglet (redimentionsable)
-- recherche/remplacement
-- actions classiques (undo/redo/cut/copy/paste/select all)
+Fonctionnalités principales :
 
+- édition multi-onglets
+- numérotation de lignes
+- coloration syntaxique Python
+- auto-indentation
+- auto-fermeture des paires : `()` `[]` `{}` `''` `""`
+- terminal intégré par onglet (redimensionnable)
+- recherche et remplacement
+- actions d'édition classiques : undo, redo, cut, copy, paste, select all
+- drag and drop de texte sélectionné
+- exécution du fichier Python courant depuis l'interface
+- renommage d'identifiants (snake_case, PascalCase, PEP8)
+- personnalisation de l'interface (thème, couleurs)
+- Scratch Pad et macros
 
-## 2) Lancer le projet
+## 2) Lancement en développement
 
-Depuis le dossier du projet:
-avec le venv active:
+Depuis le dossier du projet, avec le venv activé :
 
 ```bash
 python main.py
 ```
 
-
 ## 3) Structure du workspace
 
-- `main.py`: logique de l'application
-- `couleurs.json`: couleurs utilises pour options de personnalisation
-- `Thèmes/Azure-ttk-theme-main/`: theme Tk utilise par l'app
-- `test/`: repertoire de tests (
+- main.py : logique principale de l'application
+- couleurs.json : palette de couleurs pour la personnalisation
+- Thèmes/Azure-ttk-theme-main/ : thème Tk utilisé par l'application
 
-
-## 4) Fonctionnalites principales
+## 4) Fonctionnalités détaillées
 
 ### 4.1 Onglets et fichiers
 
 - nouvel onglet
-- nouveau fichier (vider l'onglet courant)
+- nouveau fichier (vide l'onglet courant)
 - ouvrir, sauvegarder, sauvegarder sous
 - fermeture d'onglet (y compris clic molette)
-- demande de sauvegarde si contenu modifie
+- demande de sauvegarde en cas de contenu modifié
 
-### 4.2 Edition
+### 4.2 Édition
 
-- undo/redo
-- couper/copier/coller
-- selectionner tout
+- undo et redo
+- couper, copier, coller
+- sélectionner tout
 - recherche
 - remplacement
 
-### 4.3 Aide a l'ecriture
+### 4.3 Aide à l'écriture
 
-- auto-indentation s
-	- ajoute une indentation apres `:`
-	- retire un niveau apres certains mots cle (`break`, `continue`, `return`, `pass`, `raise`)
-- auto-fermeture des paires
-	- taper `(` donne `()` avec curseur au milieu
-	- idem pour `[` `{` `'` `"`
-	- si du texte est selectionne, il est entoure
+- auto-indentation :
+  - ajoute une indentation après `:`
+  - retire un niveau après certains mots-clés (`break`, `continue`, `return`, `pass`, `raise`)
+- auto-fermeture des paires :
+  - taper `(` donne `()` avec curseur au milieu
+  - idem pour `[` `{` `'` `"`
+  - si du texte est sélectionné, il est entouré
 
-### 4.4 Terminal integre
+### 4.4 Terminal intégré
 
 - un terminal par onglet
-- historique des commandes (fleches haut/bas)
+- historique des commandes (flèches haut/bas)
+- gestion de `cd` dans le répertoire de l'onglet
 
 ### 4.5 Interface redimensionnable
 
-- separateur vertical entre editeur (haut) et terminal (bas)
-- redimensionnement a la souris via `PanedWindow`
+- séparateur vertical entre éditeur (haut) et terminal (bas)
+- redimensionnement à la souris via `PanedWindow`
 
+### 4.6 Exécution de code
 
-## 5) Architecture UI actuelle
+- lancement du script Python de l'onglet courant via le menu Run
+- sortie affichée dans le terminal intégré de l'onglet
 
-Dans chaque onglet (`newTab()`), la structure est:
+### 4.7 Renommage d'identifiants
 
-```text
-onglet (Frame, grid)
-	row 0, col 0 -> split_view (PanedWindow vertical)
+- renommage des fonctions vers `snake_case`
+- renommage des classes vers `PascalCase`
+- renommage des variables vers `snake_case`
+- action globale `Rename to PEP8` (fonctions, classes, variables)
 
-split_view (2 panneaux)
-	panneau haut  -> editor_container
-	panneau bas   -> terminal_container
+### 4.8 Personnalisation
 
-editor_container (grid)
-	row 0, col 0 -> line_numbers
-	row 0, col 1 -> text (zone d'edition)
-	row 0, col 2 -> scrollbar editeur
+- changement de thème clair/sombre
+- changement de couleur de fond
+- changement de couleur du texte
 
-terminal_container (grid)
-	row 0, col 0 -> terminal
-	row 0, col 1 -> scrollbar terminal
+### 4.9 Outils complémentaires
+
+- `Go to Line`
+- indentation et désindentation de région
+- Scratch Pad (bloc-notes temporaire)
+- macros personnalisées (création de boutons de raccourcis)
+
+## 5) Build exécutable avec PyInstaller
+
+### 5.1 Build Linux
+
+```bash
+pyinstaller --onefile --windowed --name PurCode --add-data "couleurs.json:." --add-data "Thèmes:Thèmes" main.py
 ```
 
-Details de mise en page importants:
+Exécutable généré : `dist/PurCode`
 
-- `grid_rowconfigure(..., weight=1)` et `grid_columnconfigure(..., weight=1)` rendent les zones extensibles
-- `split_view.add(..., minsize=...)` fixe une taille minimale pour chaque panneau
+### 5.2 Build Windows
 
+Le build Windows doit être lancé sur Windows 
 
+```powershell
+pyinstaller --onefile --windowed --name PurCode --add-data "couleurs.json;." --add-data "Thèmes;Thèmes" main.py
+```
 
-## 6) Raccourcis clavier
+Exécutable généré : `dist\\PurCode.exe`
 
-- `Ctrl+T`: New Tab
-- `Ctrl+N`: New File
-- `Ctrl+O`: Open
-- `Ctrl+S`: Save
-- `Ctrl+Shift+S`: Save As
-- `Ctrl+W`: Close tab
-- `Ctrl+Q`: Quitter proprement (avec gestion des fichiers modifies)
-- `Ctrl+F`: Search
-- `Ctrl+H`: Replace
-- `Ctrl+Z`: Undo
-- `Ctrl+Y`: Redo
-- `Ctrl+A`: Select All
+### 5.3 Pourquoi `resource_path` est nécessaire
 
+En mode exécutable onefile, PyInstaller extrait les ressources dans un dossier temporaire.
+Le code utilise donc une fonction `resource_path` dans `main.py` pour retrouver :
 
-## 8) grosses fonctionalités  
+- `Thèmes/Azure-ttk-theme-main/azure.tcl`
+- `couleurs.json`
 
-- coloration syntaxique via `ColorDelegator` + `Percolator`
-- drag and drop de texte selectionne dans le widget d'edition
+Sans cette résolution, l'application ne trouve pas ses fichiers annexes en mode bundle.
 
+## 6) Fichier `PurCode.spec`
 
-## 9) Pistes d'amelioration
+`PurCode.spec` est le fichier de configuration de build PyInstaller.
 
-- ajouter l'execution du fichier Python courant (Run Module reel)
-- completions et navigation 
-- sauvegarde/restauration de session onglets
+Il est recommandé de le conserver pour des builds reproductibles :
+
+```bash
+pyinstaller PurCode.spec
+```
+
+## 7) Raccourcis clavier
+
+- Ctrl+T: New Tab
+- Ctrl+N: New File
+- Ctrl+O: Open
+- Ctrl+S: Save
+- Ctrl+Shift+S: Save As
+- Ctrl+W: Close tab
+- Ctrl+Q: Quitter proprement (avec vérification des onglets modifiés)
+- Ctrl+F: Search
+- Ctrl+H: Replace
+- Ctrl+G: Go to Line
+- Ctrl+Z: Undo
+- Ctrl+Y: Redo
+- Ctrl+A: Select All
+- Ctrl+]: Indent Region
+- Ctrl+[: Dedent Region
+
+## 8) Menus disponibles
+
+- File : gestion des onglets/fichiers
+- Edit : recherche, remplacement, macros, édition
+- Format : indentation et renommage d'identifiants
+- Run : exécution du code
+- Options : Scratch Pad
+- Personnalisation : thème, couleur de fond, couleur du texte
+
+## 9) CI/CD GitLab
+
+Le projet contient un pipeline GitLab dans `.gitlab-ci.yml` qui automatise la génération de l'exécutable.
+
+Après chaque pipeline réussi :
+1. aller dans **Compilation** → **Pipelines** | ou encore **Compilation** → **Atéfacts** 
+3. Cliquer sur le dernier pipeline réussi
+4. Cliquer sur l'onglet **Artifacts**
+5. Télécharge `PurCode` executable linux : [Purcode Last Verison](https://gitlab.info.uqam.ca/furman.michel/inm5151/-/jobs/artifacts/main/download?job=build)
+
 

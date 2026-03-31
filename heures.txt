@@ -17,7 +17,8 @@ Sprint 2
 Jules, Ajout numerotation ligne + scollbarr 2h
 Jules, securisation popup save file 1h
 Jules, auto-indentation 1h
-Jules, auto-completion ( + redimension terminal 3h
+Jules, auto-completion ( + redimension terminal 3h)
 Amar, compatibilité des thèmes avec la coloration syntaxique 3h
+Amar, raccourcis personalisés 4h
 Jules, Fix undo Redo + taille plus coherente fenetres 1h30
 Jules, inednt / dedent section 2h

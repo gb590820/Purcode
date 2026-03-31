@@ -7,6 +7,11 @@ from os.path import basename
 import subprocess
 import threading
 import os
+import sys
+import tkinter as tk
+import keyboard
+
+import re
 
 from idlelib.colorizer import ColorDelegator
 from idlelib.percolator import Percolator
@@ -15,19 +20,43 @@ from idlelib.percolator import Percolator
 # limiter les curseurs trop grands sous Linux/X11.
 os.environ.setdefault("XCURSOR_SIZE", "24")
 
+
+def resource_path(relative_path):
+    """resoud le chemin de la ressource utile le PyInstaller onefile. continue de fonctionner pour le dev mode """
+    base_path = getattr(sys, "_MEIPASS", os.path.abspath(".")) # si PyInstaller alors le _MEIPASS : dossier temporaire sinon dossier acctuel
+    return os.path.join(base_path, relative_path)
+
 root = Tk()
 
-root.tk.call('source', 'Thèmes/Azure-ttk-theme-main/azure.tcl')
+root.tk.call('source', resource_path('Thèmes/Azure-ttk-theme-main/azure.tcl'))
 root.tk.call('set_theme', 'light')
 root.geometry("600x400")
 root.title("PurCode")
+
+
+def create_widget(parent, widget_type, **options):
+    return widget_type(parent, **options)
+
+
+button_frame = create_widget(
+    root, tk.Frame,
+    bg='grey', bd=3, cursor='hand2',
+    height=30, width=200,
+    highlightcolor='red',
+    highlightbackground='black',
+    highlightthickness=2,
+    relief=tk.RAISED,
+    
+)
+
+button_frame.pack(expand=True, fill='both')
 
 # un widget Notebook, un conteneur capable de gérer des onglets
 notebook = ttk.Notebook(root)
 notebook.pack(expand=True, fill='both')
 
 # On load un fichier json avec les couleurs qu'on veut utiliser
-with open('couleurs.json', 'r') as file:
+with open(resource_path('couleurs.json'), 'r', encoding='utf-8') as file:
     colors = json.load(file)
 json.dumps(colors)
 
@@ -93,11 +122,13 @@ def close_tab_click(event):
 notebook.bind("<Button-1>", close_tab_click)
 
 
+
 def remove_background(text_widget, colorizer):
     current_bg = text_widget.cget("background")
 
     for tag_name in colorizer.tagdefs:
         colorizer.tagdefs[tag_name]["background"] = current_bg
+
 
 def enable_syntax_highlighting(text_widget):
     """Active la coloration syntaxique IDLE sur un widget Text."""
@@ -120,6 +151,7 @@ def enable_syntax_highlighting(text_widget):
 
     # 4) On mémorise le percolator pour cet onglet.
     syntax_percolators[text_widget] = percolator
+
 
 def disable_syntax_highlighting():
     """desactive la coloration syntaxique IDLE sur un widget Text."""
@@ -263,7 +295,6 @@ def enable_auto_close_pairs(text_widget):
     text_widget.bind("<KeyPress>", on_keypress, add="+")
 
 
-
 def newTab():
     onglet = Frame(notebook)
 
@@ -316,6 +347,9 @@ def newTab():
 
     # placer zone de texte dans colonne 1
     text.grid(row=0, column=1, sticky="nsew")
+    
+    #tag qui permet de savoir quel widget choisir
+    text.is_text = True
 
     # Terminal
     terminal = Text(terminal_container, background='black', foreground='white', font=('Courier', 10), insertbackground='white')
@@ -330,6 +364,8 @@ def newTab():
 
     terminal_scrollbar = ttk.Scrollbar(terminal_container, orient="vertical", command=terminal.yview)
     terminal_scrollbar.grid(row=0, column=1, sticky="ns")
+    
+    
 
     def sync_scroll(first, last):  # appelé quand le texte se deplace
         scrollbar.set(first, last)  # met a jour position scollbarr
@@ -374,11 +410,7 @@ def newTab():
     current_tab_index = len(text_widgets) - 1
     
     def get_prompt():
-        if filenames[current_tab_index]:
-            file_path = filenames[current_tab_index]
-            return f"$ {file_path} "
-        else:
-            return f"$ {current_working_directory[0]} "
+        return f"$ {working_directories.get(text, os.getcwd())} "
     
     terminal.config(state="normal")
     terminal.insert(END, get_prompt(), "prompt")
@@ -677,9 +709,9 @@ def saveAs():
         with open(path, 'w', encoding='utf-8') as f:
             f.write(t)
         filenames[current_index] = path  # mémorise le nom pour cet onglet
+        working_directories[current_text] = os.path.dirname(path)
         current_text.edit_modified(False)
         update_tab_title(current_index)
-        update_terminal_prompt(current_text)
         return True
     except Exception as e:
         messagebox.showerror(title="Oops", message=f"Unable to save file: {e}")
@@ -700,9 +732,9 @@ def openFile():
         current_text.insert("1.0", t)
         # mémorise le nom du fichier pour cet onglet
         filenames[current_index] = path
+        working_directories[current_text] = os.path.dirname(path)
         update_tab_title(current_index)
         update_line_numbers(current_text)
-        update_terminal_prompt(current_text)
     except Exception as e:
         messagebox.showerror("Error", f"Could not open file: {e}")
 
@@ -723,9 +755,9 @@ def open_search_window():
     texte_entree.pack(pady=5)
 
     def close_search():
-        text_widget = get_current_text_widget()
-        if text_widget:
-            text_widget.tag_remove("highlight", "1.0", END)
+        current_index, current_text = get_current_tab()
+        if current_text:
+            current_text.tag_remove("highlight", "1.0", END)
         new_search_window.destroy()
 
     new_search_window.protocol("WM_DELETE_WINDOW", close_search)
@@ -755,57 +787,45 @@ def open_replace_window():
                                command=lambda: new_replace_window.destroy()).pack(pady=5)
 
 
-def get_current_text_widget():
-    selected_tab_id = notebook.select()
-    selected_frame = notebook.nametowidget(selected_tab_id)
-
-    counter = 0
-
-    for child in selected_frame.winfo_children():
-        if isinstance(child, Text) and counter != 0:
-            return child
-        counter = counter + 1
-
-
 def search_text(pattern):
-    text_widget = get_current_text_widget()
+    current_index, current_text = get_current_tab()
 
-    text_widget.tag_remove("highlight", "1.0", END)
+    current_text.tag_remove("highlight", "1.0", END)
 
     start = "1.0"
     while True:
-        pos = text_widget.search(pattern, start, stopindex=END)
+        pos = current_text.search(pattern, start, stopindex=END)
         if not pos:
             break
 
         end = f"{pos}+{len(pattern)}c"
-        text_widget.tag_add("highlight", pos, end)
+        current_text.tag_add("highlight", pos, end)
         start = end
 
-    text_widget.tag_config("highlight", background="cyan")
+    current_text.tag_config("highlight", background="cyan")
 
 
 def replace_text(pattern, replacement):
-    text_widget = get_current_text_widget()
+    current_index, current_text = get_current_tab()
 
-    if not text_widget or not pattern:
+    if not current_text or not pattern:
         return
 
     start = "1.0"
 
     while True:
-        pos = text_widget.search(pattern, start, stopindex=END)
+        pos = current_text.search(pattern, start, stopindex=END)
         if not pos:
             break
 
         end = f"{pos}+{len(pattern)}c"
-        text_widget.delete(pos, end)
+        current_text.delete(pos, end)
 
-        text_widget.insert(pos, replacement)
+        current_text.insert(pos, replacement)
 
         start = f"{pos}+{len(replacement)}c"
 
-    update_line_numbers(text_widget)  # modification probable donc recalcul
+    update_line_numbers(current_text)  # modification probable donc recalcul
 
 
 def go_to_line_action(event=None):
@@ -1111,7 +1131,6 @@ def theme_switch(theme):
         line_number_widgets[text].config(bg=current_background)
 
 
-
 def open_theme_window():
     new_theme_window = Toplevel(root)
     new_theme_window.title("theme")
@@ -1153,6 +1172,7 @@ def text_color_switch(color):
     for text in text_widgets :
         enable_syntax_highlighting(text)
 
+
 def open_text_colors_window():
     new_theme_window = Toplevel(root)
     new_theme_window.title("text color")
@@ -1163,8 +1183,130 @@ def open_text_colors_window():
                             command=lambda: text_color_switch(colors["red"])).pack(pady=5)
     button_blue = ttk.Button(new_theme_window, text="Bleu",
                              command=lambda: text_color_switch(colors["blue"])).pack(pady=5)
+    
+def renommer_identifiants(pattern, to_case_func):
+    current_index, current_text = get_current_tab()
 
+    start = "1.0"
+    renames = {}
+    
+    while True:
+        pos = current_text.search(r"^", start, stopindex=END, regexp=True)
+        if not pos:
+            break
+        
+        line_end = current_text.index(f"{pos} lineend")
+        line_text = current_text.get(pos, line_end)
+        
+        match = re.search(pattern, line_text)
+        if match:
+            old_name = match.group(1)
+            new_name = to_case_func(old_name)
+            
+            if old_name != new_name:
+                renames[old_name] = new_name
+
+        start = f"{line_end}+1c"
+        
+        print(f"renames trouvés: {renames}")
+        
+    for ancien, nouveau in renames.items():
+        start = "1.0"
+        while True:
+            pos = current_text.search(rf"\m{re.escape(ancien)}\M", start, stopindex=END, regexp=True)
+            if not pos:
+                break
+            
+            end = f"{pos}+{len(ancien)}c"
+            current_text.delete(pos, end)
+            current_text.insert(pos, nouveau)
+            
+            start = f"{pos}+{len(nouveau)}c"
+
+    update_line_numbers(current_text)  # modification probable donc recalcul
+    
+def to_snake_case(name):
+    # camelCase / PascalCase → snake_case
+    s = re.sub(r'([A-Z]+)([A-Z][a-z])', r'\1_\2', name)
+    s = re.sub(r'([a-z\d])([A-Z])', r'\1_\2', s)
+    return s.lower()
+
+def to_pascal_case(name):
+    return ''.join(word.capitalize() for word in name.split('_'))
+
+def to_upper_snake_case(name):
+    return to_snake_case(name).upper()
+
+def renommer_fonctions():
+    renommer_identifiants(r"def\s+([A-Za-z_][A-Za-z0-9_]*)\s*\(", to_snake_case)
+
+def renommer_classes():
+    renommer_identifiants(r"class\s+([A-Za-z_][A-Za-z0-9_]*)", to_pascal_case)
+
+def renommer_variables():
+    renommer_identifiants(r"(?<![.\w])([a-z][a-zA-Z0-9]*[A-Z][a-zA-Z0-9_]*)\s*=(?!=)", to_snake_case)
+    
+def renommer_pep8():
+    renommer_fonctions()
+    renommer_classes()
+    renommer_variables()
+
+
+def open_macros_window():
+    new_macro_window = Toplevel(root)
+    new_macro_window.title("Macros")
+    new_macro_window.geometry("600x400")
+    new_macro_window.resizable(False, False)
+
+    Label(new_macro_window, text="raccourcis à rajouter: ").pack(pady=10)
+    entree_utilisateur_raccourcis = Entry(new_macro_window, width=35)
+    entree_utilisateur_raccourcis.pack(pady=5)
+
+    Label(new_macro_window, text="nom du raccourcis: ").pack(pady=10)
+    entree_utilisateur_nom_racouricis = Entry(new_macro_window, width=35)
+    entree_utilisateur_nom_racouricis.pack(pady=5)
+
+    button_remplacer = ttk.Button(
+        new_macro_window, text="Ajouter", command=lambda: set_macros(entree_utilisateur_raccourcis.get(), entree_utilisateur_nom_racouricis.get())).pack(pady=5)
+
+
+def macros(text):
+    get_current_tab()[1].focus_set()
+    keyboard.press_and_release(text)
+
+
+def set_macros(str, name):
+    bouton = ttk.Button (button_frame, text=name, command=lambda: (macros(str))
+    )
+    bouton.pack(side=tk.LEFT)
+
+    
 # Menu simple
+
+
+# ----- Scratch Pad -----
+scratchpad_var = BooleanVar(value=False)
+_scratchpad_window = None
+
+
+def toggle_scratch_pad():
+    global _scratchpad_window
+    if scratchpad_var.get():
+        if _scratchpad_window is not None and _scratchpad_window.winfo_exists():
+            _scratchpad_window.lift()
+            return
+        _scratchpad_window = Toplevel(root)
+        _scratchpad_window.title("Scratch Pad")
+        _scratchpad_window.geometry("400x300")
+        scratch_text = Text(_scratchpad_window, undo=True)
+        scratch_text.pack(expand=True, fill='both')
+        def on_close():
+            scratchpad_var.set(False)
+            _scratchpad_window.destroy()
+        _scratchpad_window.protocol("WM_DELETE_WINDOW", on_close)
+    else:
+        if _scratchpad_window is not None and _scratchpad_window.winfo_exists():
+            _scratchpad_window.destroy()
 
 
 def not_implemented(feature_name):
@@ -1194,6 +1336,11 @@ menubar.add_cascade(label="File", menu=filemenu)
 
 # ----- Edit -----
 editmenu = Menu(menubar, tearoff=0)
+editmenu.add_command(label="Search", command=open_search_window)
+editmenu.add_command(label="Replace", command=open_replace_window)
+editmenu.add_command(label="Macros", command=open_macros_window)
+# editmenu.add_command(label="Undo", command=text.edit_undo)
+
 
 editmenu.add_command(label="Undo", command=undo_action, accelerator="Ctrl+Z")
 editmenu.add_command(label="Redo", command=redo_action, accelerator="Ctrl+Y")
@@ -1226,6 +1373,10 @@ formatmenu.add_command(label="Comment Out Region",
                        command=lambda: not_implemented("Comment Out Region"))
 formatmenu.add_command(label="Uncomment Region",
                        command=lambda: not_implemented("Uncomment Region"))
+formatmenu.add_command(label="snake_case functions", command=renommer_fonctions)
+formatmenu.add_command(label="PascalCase classes", command=renommer_classes)
+formatmenu.add_command(label="snake_case variables", command=renommer_variables)
+formatmenu.add_command(label="Rename to PEP8", command=renommer_pep8)
 menubar.add_cascade(label="Format", menu=formatmenu)
 
 # ----- Run -----
@@ -1242,6 +1393,7 @@ optionsmenu.add_command(label="Configure editeur",
                         command=lambda: not_implemented("Configure editeur"))
 optionsmenu.add_command(label="Show Line Numbers",
                         command=lambda: not_implemented("Show Line Numbers"))
+optionsmenu.add_checkbutton(label="Scratch Pad", variable=scratchpad_var, command=toggle_scratch_pad)
 menubar.add_cascade(label="Options", menu=optionsmenu)
 
 # ----- Window -----
@@ -1265,6 +1417,10 @@ persomenu.add_command(label="text color", command=open_text_colors_window)
 menubar.add_cascade(label="Personnalisation", menu=persomenu)
 
 root.config(menu=menubar)
+
+# ----- Macros -----
+
+
 
 
 # boutton 2 c'est le clique molette
