@@ -9,6 +9,7 @@ import threading
 import os
 import sys
 import tkinter as tk
+import webbrowser
 import keyboard
 
 import re
@@ -20,6 +21,7 @@ from idlelib.percolator import Percolator
 # limiter les curseurs trop grands sous Linux/X11.
 os.environ.setdefault("XCURSOR_SIZE", "24")
 
+version = "v0.2.1"
 
 def resource_path(relative_path):
     """resoud le chemin de la ressource utile le PyInstaller onefile. continue de fonctionner pour le dev mode """
@@ -756,7 +758,38 @@ def openFile():
 
 
 def showAbout():
-    messagebox.showinfo("About", "Purcode a Python Text Editor\n By team 3")
+    about_window = Toplevel(root)
+    about_window.title("About")
+    about_window.resizable(False, False)
+    about_window.transient(root)
+    about_window.grab_set()
+
+    Label(about_window, text="Purcode a Python Text Editor").pack(padx=16, pady=(14, 8))
+    Label(about_window, text="Site web :").pack(padx=16, pady=(0, 4))
+
+    url_entry = Entry(about_window, width=42, justify="center")
+    url_entry.insert(0, "https://purcode.borrelly-betta.ts.net/")
+    url_entry.configure(state="readonly")
+    url_entry.pack(padx=16, pady=(0, 8))
+
+    def open_site(event=None):
+        webbrowser.open("https://purcode.borrelly-betta.ts.net/")
+
+    link_label = Label(about_window, text="Ouvrir le site web", fg="blue", cursor="hand2")
+    link_label.pack(padx=16, pady=(0, 12))
+    link_label.bind("<Button-1>", open_site)
+
+    Label(about_window, text="Version").pack(padx=16, pady=(4, 2))
+    Label(about_window, text=f"Version courante : {version}").pack(padx=16, pady=(0, 4))
+
+    def open_versions_page(event=None):
+        webbrowser.open("https://purcode.borrelly-betta.ts.net/index.php/les-anciennes-versions/")
+
+    update_label = Label(about_window, text="Vérifiez que vous êtes à jour", fg="blue", cursor="hand2")
+    update_label.pack(padx=16, pady=(0, 12))
+    update_label.bind("<Button-1>", open_versions_page)
+
+    Button(about_window, text="Fermer", command=about_window.destroy).pack(pady=(0, 14))
 
 
 def open_search_window():
