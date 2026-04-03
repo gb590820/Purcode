@@ -18,11 +18,6 @@ from idlelib.colorizer import ColorDelegator
 from idlelib.percolator import Percolator
 
 
-with open("Raccourcis.json", "r") as f:
-    raccourcis_json = json.load(f)
-
-raccourcis = {}
-
 
 
 # limiter les curseurs trop grands sous Linux/X11.
@@ -34,6 +29,11 @@ def resource_path(relative_path):
     """resoud le chemin de la ressource utile le PyInstaller onefile. continue de fonctionner pour le dev mode """
     base_path = getattr(sys, "_MEIPASS", os.path.abspath(".")) # si PyInstaller alors le _MEIPASS : dossier temporaire sinon dossier acctuel
     return os.path.join(base_path, relative_path)
+
+with open(resource_path('Raccourcis.json'), 'r', encoding='utf-8') as f:
+    raccourcis_json = json.load(f)
+
+raccourcis = {}
 
 root = Tk()
 

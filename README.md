@@ -106,7 +106,7 @@ python main.py
 ### 5.1 Build Linux
 
 ```bash
-pyinstaller --onefile --windowed --name PurCode --add-data "couleurs.json:." --add-data "Thèmes:Thèmes" main.py
+pyinstaller --onefile --windowed --name PurCode --add-data "couleurs.json:." --add-data "Thèmes:Thèmes" --add-data "Raccourcis.json:." main.py
 ```
 
 Exécutable généré : `dist/PurCode`
