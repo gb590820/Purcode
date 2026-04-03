@@ -18,6 +18,13 @@ from idlelib.colorizer import ColorDelegator
 from idlelib.percolator import Percolator
 
 
+with open("Raccourcis.json", "r") as f:
+    raccourcis_json = json.load(f)
+
+raccourcis = {}
+
+
+
 # limiter les curseurs trop grands sous Linux/X11.
 os.environ.setdefault("XCURSOR_SIZE", "24")
 
@@ -1316,7 +1323,7 @@ def open_macros_window():
     entree_utilisateur_nom_racouricis.pack(pady=5)
 
     button_remplacer = ttk.Button(
-        new_macro_window, text="Ajouter", command=lambda: set_macros(entree_utilisateur_raccourcis.get(), entree_utilisateur_nom_racouricis.get())).pack(pady=5)
+        new_macro_window, text="Ajouter", command=lambda: set_macros(entree_utilisateur_nom_racouricis.get(), entree_utilisateur_raccourcis.get())).pack(pady=5)
 
 
 def macros(text):
@@ -1324,12 +1331,20 @@ def macros(text):
     keyboard.press_and_release(text)
 
 
-def set_macros(str, name):
+def set_macros(name, str):
     bouton = ttk.Button (button_frame, text=name, command=lambda: (macros(str))
     )
     bouton.pack(side=tk.LEFT)
 
-    
+
+    raccourcis[name] = str
+    json_raccourcis = json.dumps(raccourcis, indent=1)
+    with open("Raccourcis.json", "w") as f:
+        f.write(json_raccourcis)
+
+if raccourcis_json != {}:
+    for raccourcis_nom, raccourcis_commande in raccourcis_json.items() :
+        set_macros(raccourcis_nom, raccourcis_commande)
 # Menu simple
 
 
