@@ -5,7 +5,7 @@ build:
     - pip install --upgrade pip
     - pip install -r requirements.txt
     - python -m py_compile main.py
-    - pyinstaller --onefile --windowed --name PurCode --add-data "couleurs.json:." --add-data "Thèmes:Thèmes" --add-data "Raccourcis.json:." main.py
+    - pyinstaller --onefile --windowed --name PurCode --add-data "couleurs.json:." --add-data "Thèmes:Thèmes" --add-data "Raccourcis.json:." main.pypyinstaller --onefile --windowed --name PurCode --add-data "couleurs.json:." --add-data "Thèmes:Thèmes" --add-data "Raccourcis.json" main.py
     - test -f dist/PurCode && echo "✓ Executable généré avec succès"
   artifacts:
     paths:

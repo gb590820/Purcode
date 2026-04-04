@@ -798,6 +798,25 @@ def showAbout():
 
     Button(about_window, text="Fermer", command=about_window.destroy).pack(pady=(0, 14))
 
+def reportBeug():
+    about_window = Toplevel(root)
+    about_window.title("rapport de beug")
+    about_window.resizable(False, False)
+    about_window.transient(root)
+    about_window.grab_set()
+
+    Label(about_window, text="un probleme avec Purcode ?").pack(padx=16, pady=(14, 8))
+
+    def open_site(event=None):
+        webbrowser.open("https://purcode.borrelly-betta.ts.net/#rapportBeug")
+
+    link_label = Label(about_window, text="Envoyer un rapport de beug", fg="blue", cursor="hand2")
+    link_label.pack(padx=16, pady=(0, 12))
+    link_label.bind("<Button-1>", open_site)
+
+
+    Button(about_window, text="Fermer", command=about_window.destroy).pack(pady=(0, 14))
+
 
 def open_search_window():
     new_search_window = Toplevel(root)
@@ -1468,6 +1487,8 @@ menubar.add_cascade(label="Window", menu=windowmenu)
 # ----- Help -----
 helpmenu = Menu(menubar, tearoff=0)
 helpmenu.add_command(label="About", command=showAbout)
+helpmenu.add_command(label="rapport beug", command=reportBeug)
+
 helpmenu.add_command(label="Python Docs",
                      command=lambda: not_implemented("Python Docs"))
 menubar.add_cascade(label="Help", menu=helpmenu)
