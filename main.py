@@ -12,12 +12,15 @@ import threading
 import os
 import sys
 import tkinter as tk
+import webbrowser
 import keyboard
 import keyword
 
 
 # limiter les curseurs trop grands sous Linux/X11.
 os.environ.setdefault("XCURSOR_SIZE", "24")
+
+version = "v0.2.1"
 
 
 def resource_path(relative_path):
@@ -26,6 +29,11 @@ def resource_path(relative_path):
         "."))  # si PyInstaller alors le _MEIPASS : dossier temporaire sinon dossier acctuel
     return os.path.join(base_path, relative_path)
 
+
+with open(resource_path('Raccourcis.json'), 'r', encoding='utf-8') as f:
+    raccourcis_json = json.load(f)
+
+raccourcis = {}
 
 root = Tk()
 
@@ -100,7 +108,45 @@ working_directories = {}
 
 current_background = ""
 
+
 INDENT_WIDTH = 4  # espace indentation
+
+# Debounce timers for indent guides (one per text widget)
+_guide_timers = {}
+
+
+def update_indent_guides(text_widget):
+    """Tag the first character of each indent level in leading whitespace.
+    The tag background creates a vertical stripe effect similar to VS Code indent guides."""
+    text_widget.tag_remove("indent_guide", "1.0", END)
+    total_lines = int(text_widget.index("end-1c").split(".")[0])
+    for line_num in range(1, total_lines + 1):
+        line_text = text_widget.get(f"{line_num}.0", f"{line_num}.end")
+        col = 0
+        space_run = 0
+        for ch in line_text:
+            if ch == "\t":
+                text_widget.tag_add("indent_guide",
+                                    f"{line_num}.{col}", f"{line_num}.{col + 1}")
+                col += 1
+                space_run = 0
+            elif ch == " ":
+                if space_run % INDENT_WIDTH == 0:  # first space of each group
+                    text_widget.tag_add("indent_guide",
+                                        f"{line_num}.{col}", f"{line_num}.{col + 1}")
+                col += 1
+                space_run += 1
+            else:
+                break
+    text_widget.tag_lower("indent_guide")
+
+
+def schedule_indent_guides(text_widget):
+    """Debounced call to update_indent_guides (150 ms after last event)."""
+    if text_widget in _guide_timers:
+        root.after_cancel(_guide_timers[text_widget])
+    _guide_timers[text_widget] = root.after(
+        150, lambda: update_indent_guides(text_widget))
 
 
 def get_current_tab():
@@ -352,6 +398,9 @@ def newTab():
     # placer zone de texte dans colonne 1
     text.grid(row=0, column=1, sticky="nsew")
 
+    # Indent guide tag : subtle background stripe at each indent level boundary
+    text.tag_configure("indent_guide", background="#dde3f0")
+
     # tag qui permet de savoir quel widget choisir
     text.is_text = True
 
@@ -446,8 +495,11 @@ def newTab():
 
             def run_cmd():
                 try:
+                    # Handle clear command specially
+                    if command.strip() == "clear":
+                        terminal.delete("1.0", END)
                     # Handle cd command specially
-                    if command.strip().startswith("cd "):
+                    elif command.strip().startswith("cd "):
                         path = command.strip()[3:].strip()
                         try:
                             new_path = os.path.expanduser(path)
@@ -592,6 +644,7 @@ def newTab():
         def on_text_event(event, tw=text):
             # quand un envent arrive mettre a jour les lignes
             update_line_numbers(tw)
+            schedule_indent_guides(tw)
         text.bind(sequence, on_text_event, add="+")  # update imediat
 
     for sequence in ("<<Paste>>", "<<Cut>>", "<<Undo>>", "<<Redo>>", "<Return>", "<BackSpace>", "<Delete>"):
@@ -599,6 +652,7 @@ def newTab():
             # update apres l'action + ajouter un séparateur d'undo
             root.after_idle(lambda: update_line_numbers(tw))
             root.after_idle(lambda: tw.edit_separator())
+            schedule_indent_guides(tw)
         text.bind(sequence, on_text_change_event, add="+")
 
     # Ajouter un séparateur après chaque frappe de caractère pour bien délimiter les actions
@@ -624,6 +678,7 @@ def newTab():
     # Active la fermeture automatique des paires dans cet onglet.
     enable_auto_close_pairs(text)
     update_line_numbers(text)  # premiere initialisation
+    update_indent_guides(text)  # premiere initialisation guides
 
 
 def newFile():
@@ -757,7 +812,66 @@ def openFile():
 
 
 def showAbout():
-    messagebox.showinfo("About", "Purcode a Python Text Editor\n By team 3")
+    about_window = Toplevel(root)
+    about_window.title("About")
+    about_window.resizable(False, False)
+    about_window.transient(root)
+    about_window.grab_set()
+
+    Label(about_window, text="Purcode a Python Text Editor").pack(
+        padx=16, pady=(14, 8))
+    Label(about_window, text="Site web :").pack(padx=16, pady=(0, 4))
+
+    url_entry = Entry(about_window, width=42, justify="center")
+    url_entry.insert(0, "https://purcode.borrelly-betta.ts.net/")
+    url_entry.configure(state="readonly")
+    url_entry.pack(padx=16, pady=(0, 8))
+
+    def open_site(event=None):
+        webbrowser.open("https://purcode.borrelly-betta.ts.net/")
+
+    link_label = Label(about_window, text="Ouvrir le site web",
+                       fg="blue", cursor="hand2")
+    link_label.pack(padx=16, pady=(0, 12))
+    link_label.bind("<Button-1>", open_site)
+
+    Label(about_window, text="Version").pack(padx=16, pady=(4, 2))
+    Label(about_window, text=f"Version courante : {version}").pack(
+        padx=16, pady=(0, 4))
+
+    def open_versions_page(event=None):
+        webbrowser.open(
+            "https://purcode.borrelly-betta.ts.net/index.php/les-anciennes-versions/")
+
+    update_label = Label(
+        about_window, text="Vérifiez que vous êtes à jour", fg="blue", cursor="hand2")
+    update_label.pack(padx=16, pady=(0, 12))
+    update_label.bind("<Button-1>", open_versions_page)
+
+    Button(about_window, text="Fermer",
+           command=about_window.destroy).pack(pady=(0, 14))
+
+
+def reportBeug():
+    about_window = Toplevel(root)
+    about_window.title("rapport de beug")
+    about_window.resizable(False, False)
+    about_window.transient(root)
+    about_window.grab_set()
+
+    Label(about_window, text="un probleme avec Purcode ?").pack(
+        padx=16, pady=(14, 8))
+
+    def open_site(event=None):
+        webbrowser.open("https://purcode.borrelly-betta.ts.net/#rapportBeug")
+
+    link_label = Label(
+        about_window, text="Envoyer un rapport de beug", fg="blue", cursor="hand2")
+    link_label.pack(padx=16, pady=(0, 12))
+    link_label.bind("<Button-1>", open_site)
+
+    Button(about_window, text="Fermer",
+           command=about_window.destroy).pack(pady=(0, 14))
 
 
 def open_search_window():
@@ -1085,7 +1199,8 @@ def run_code():
         filename = filenames[current_index]
 
     # Créer la commande pour exécuter le fichier Python
-    command = f"python3 {filename}"
+
+    command = f'"{sys.executable}" "{filename}"'
 
     # Ajouter la commande au terminal et l'exécuter
     terminal.config(state="normal")
@@ -1354,7 +1469,7 @@ def open_macros_window():
     entree_utilisateur_nom_racouricis.pack(pady=5)
 
     button_remplacer = ttk.Button(
-        new_macro_window, text="Ajouter", command=lambda: set_macros(entree_utilisateur_raccourcis.get(), entree_utilisateur_nom_racouricis.get())).pack(pady=5)
+        new_macro_window, text="Ajouter", command=lambda: set_macros(entree_utilisateur_nom_racouricis.get(), entree_utilisateur_raccourcis.get())).pack(pady=5)
 
 
 def macros(text):
@@ -1362,11 +1477,20 @@ def macros(text):
     keyboard.press_and_release(text)
 
 
-def set_macros(str, name):
+def set_macros(name, str):
     bouton = ttk.Button(button_frame, text=name, command=lambda: (macros(str))
                         )
     bouton.pack(side=tk.LEFT)
 
+    raccourcis[name] = str
+    json_raccourcis = json.dumps(raccourcis, indent=1)
+    with open("Raccourcis.json", "w") as f:
+        f.write(json_raccourcis)
+
+
+if raccourcis_json != {}:
+    for raccourcis_nom, raccourcis_commande in raccourcis_json.items():
+        set_macros(raccourcis_nom, raccourcis_commande)
 
 # Menu simple
 
@@ -1495,6 +1619,8 @@ menubar.add_cascade(label="Window", menu=windowmenu)
 # ----- Help -----
 helpmenu = Menu(menubar, tearoff=0)
 helpmenu.add_command(label="About", command=showAbout)
+helpmenu.add_command(label="rapport beug", command=reportBeug)
+
 helpmenu.add_command(label="Python Docs",
                      command=lambda: not_implemented("Python Docs"))
 menubar.add_cascade(label="Help", menu=helpmenu)

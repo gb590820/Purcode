@@ -5,7 +5,7 @@ a = Analysis(
     ['main.py'],
     pathex=[],
     binaries=[],
-    datas=[('couleurs.json', '.'), ('Thèmes', 'Thèmes')],
+    datas=[('couleurs.json', '.'), ('Thèmes', 'Thèmes'), ('Raccourcis.json', '.')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},

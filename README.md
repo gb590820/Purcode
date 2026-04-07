@@ -1,5 +1,8 @@
 # PurCode - Documentation projet
 
+Télécharge `PurCode` executable linux : 
+[Purcode Last Verison](https://gitlab.info.uqam.ca/furman.michel/inm5151/-/jobs/artifacts/main/download?job=build)
+
 ## 1) Présentation
 
 PurCode est un mini éditeur Python basé sur Tkinter.
@@ -103,7 +106,7 @@ python main.py
 ### 5.1 Build Linux
 
 ```bash
-pyinstaller --onefile --windowed --name PurCode --add-data "couleurs.json:." --add-data "Thèmes:Thèmes" main.py
+pyinstaller --onefile --windowed --name PurCode --add-data "couleurs.json:." --add-data "Thèmes:Thèmes" --add-data "Raccourcis.json:." main.py
 ```
 
 Exécutable généré : `dist/PurCode`
@@ -170,7 +173,7 @@ pyinstaller PurCode.spec
 Le projet contient un pipeline GitLab dans `.gitlab-ci.yml` qui automatise la génération de l'exécutable.
 
 Après chaque pipeline réussi :
-1. aller dans **Deployments** → **Pipelines** (ou **CI/CD** → **Pipelines**)
+1. aller dans **Compilation** → **Pipelines** | ou encore **Compilation** → **Atéfacts** 
 3. Cliquer sur le dernier pipeline réussi
 4. Cliquer sur l'onglet **Artifacts**
 5. Télécharge `PurCode` executable linux : [Purcode Last Verison](https://gitlab.info.uqam.ca/furman.michel/inm5151/-/jobs/artifacts/main/download?job=build)
