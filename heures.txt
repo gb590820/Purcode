@@ -26,3 +26,4 @@ Jules, inednt / dedent section 2h
 Sprint 3
 
 Hugo, setup autocomplete, 2h
+Hugo. dev idem          , 2h

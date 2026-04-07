@@ -37,16 +37,28 @@ root.title("PurCode")
 
 def on_select_completion(event):
     global suggestions_list
-    if not suggestions_list.curselection():
-        return
-    chosen = suggestions_list.get(suggestions_list.curselection())
+    index = suggestions_list.nearest(event.y)
+    chosen = suggestions_list.get(index)
     hide_completion()
-    print(f"Selected: {chosen}")
+
+    index_text, text = get_current_tab()
+    cursor = text.index(tk.INSERT)
+
+    line, col = map(int, cursor.split("."))
+    line_text = text.get(f"{line}.0", f"{line}.{col}")
+    current_word = line_text.split()[-1] if line_text.split() else ""
+
+    start = f"{line}.{col - len(current_word)}"
+    text.delete(start, tk.INSERT)
+    text.insert(tk.INSERT, chosen)
+
+    text.focus_set()
+    return "break"
 
 
 global suggestions_list
-suggestions_list = tk.Listbox(root, height=6)
-suggestions_list.bind("<<ListboxSelect>>", on_select_completion)
+suggestions_list = tk.Listbox(root, height=6, takefocus=0)
+suggestions_list.bind("<Button-1>", on_select_completion)
 
 
 def create_widget(parent, widget_type, **options):
@@ -387,8 +399,9 @@ def newTab():
 
     terminal.configure(yscrollcommand=terminal_scrollbar.set)
 
-    # binding pour la suggestion d'autocompletion
+    # bindings pour la suggestion d'autocompletion
     text.bind("<KeyRelease>", on_keyrelease_completion)
+    text.bind("<Escape>", hide_completion)
     # Processus du shell du terminal
     terminal_process = [None]
     command_history = []
@@ -1274,18 +1287,15 @@ def renommer_pep8():
     renommer_variables()
 
 
-# def update_suggestions():
-    # suggestions_list.delete(0, END)
+def update_suggestions():
+    index, text = get_current_tab()
+    code = text.get("1.0", tk.END)
 
-    # for item in keyword.kwlist:
-    #    suggestions_list.insert(END, item)
+    variables = re.findall(r'\b(\w+)\s*=', code)
+    functions = re.findall(r'def\s+(\w+)\s*\(', code)
+    classes = re.findall(r'class\s+(\w+)', code)
 
-    # for item in keyword.softkwlist:
-    #   suggestions_list.insert(END, item)
-
-
-# def autocomplete_suggestion(e):
-    # update_suggestions()
+    return list(set(variables + functions + classes))
 
 
 def show_completion(x, y, suggestions):
@@ -1299,19 +1309,25 @@ def show_completion(x, y, suggestions):
     suggestions_list.lift()
 
 
-def hide_completion():
+def hide_completion(event=None):
     global suggestions_list
     suggestions_list.place_forget()
 
 
 def on_keyrelease_completion(event):
+    code_suggestions = update_suggestions()
+    all_suggestions = keyword.kwlist + code_suggestions
+
+    if event.keysym == "Escape":
+        return
     current_index, current_text = get_current_tab()
+
     cursor_index = current_text.index(tk.INSERT)
     line, col = map(int, cursor_index.split("."))
     line_text = current_text.get(f"{line}.0", f"{line}.{col}")
     current_word = line_text.split()[-1] if line_text.split() else ""
 
-    matches = [kw for kw in keyword.kwlist if kw.startswith(
+    matches = [kw for kw in all_suggestions if kw.startswith(
         current_word) and kw != current_word]
 
     if matches:
@@ -1494,9 +1510,6 @@ menubar.add_cascade(label="Personnalisation", menu=persomenu)
 root.config(menu=menubar)
 
 # ----- Macros -----
-
-# bindings de autocomplete
-
 
 # boutton 2 c'est le clique molette
 notebook.bind("<Button-2>", close_tab_middle_click)
