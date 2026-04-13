@@ -37,6 +37,9 @@ raccourcis = {}
 
 root = Tk()
 
+# Empêche les doubles appels de destruction Tk.
+_app_destroyed = False
+
 root.tk.call('source', resource_path('Thèmes/Azure-ttk-theme-main/azure.tcl'))
 root.tk.call('set_theme', 'light')
 root.geometry("600x400")
@@ -71,6 +74,18 @@ suggestions_list.bind("<Button-1>", on_select_completion)
 
 def create_widget(parent, widget_type, **options):
     return widget_type(parent, **options)
+
+
+def safe_destroy_root():
+    """Detruit la fenetre principale une seule fois """
+    global _app_destroyed
+    if _app_destroyed:
+        return
+    _app_destroyed = True
+    try:
+        root.destroy()
+    except TclError:
+        pass
 
 
 button_frame = create_widget(
@@ -712,7 +727,7 @@ def close_current_tab(tab_index=None):
         current_index = tab_index
 
     if len(text_widgets) <= 1:
-        root.destroy()
+        safe_destroy_root()
         return True
     
     notebook.forget(current_index)
@@ -1690,6 +1705,9 @@ root.bind("<Control-w>", lambda event: close_current_tab())
 
 
 def on_closing():
+    if _app_destroyed:
+        return
+
     # On parcourt du dernier au premier -> eviter probleme d'indice
     indices_onglets_modifies = [
         position for position, widget_text in enumerate(text_widgets)
@@ -1703,7 +1721,7 @@ def on_closing():
 
     # vérifier s'il en reste
     if not any(w.edit_modified() for w in text_widgets):
-        root.destroy()
+        safe_destroy_root()
         return
 
 
