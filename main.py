@@ -718,68 +718,53 @@ def newFile():
 
 def close_current_tab(tab_index=None):
     if tab_index is None:
-        tab_id = notebook.select()
-        if not tab_id:
-            return False
-        current_index = notebook.index(tab_id)
-        #current_text = text_widgets[current_index]
+        # recup position et le widget de texte
+        current_index, current_text = get_current_tab()
     else:
         current_index = tab_index
+        if current_index < 0 or current_index >= len(text_widgets):
+            return False
+        current_text = text_widgets[current_index]
 
-    if len(text_widgets) <= 1:
-        safe_destroy_root()
+    if current_text is None:
+        return False
+
+    # Vérifie si le texte a été modifié depuis la dernière sauvegarde
+    if current_text.edit_modified():
+        # pour voir quel onglet c'est on va dessus
+        notebook.select(current_index)
+        tab_title = notebook.tab(current_index, "text")
+        answer = messagebox.askyesnocancel(
+            "Sauvegarder ?", f"Voulez-vous sauvegarder les modifications de l'onglet {tab_title} avant de quitter ?")
+        if answer:  # Oui
+            if not saveFile():
+                return False
+        elif answer is None:
+            return False
+        # Non : on sauvegarde pas
+
+    # on enleve le texte du dico si existe pas none
+    percolator = syntax_percolators.pop(current_text, None)
+    if percolator is not None:
+        percolator.close()
+
+    line_number_widgets.pop(current_text, None)  # supp enresitreme num ligne
+    terminal_widgets.pop(current_text, None)
+    working_directories.pop(current_text, None)
+
+    notebook.forget(current_index)  # retire de l'UI
+    text_widgets.pop(current_index)  # supp de notre liste
+    filenames.pop(current_index)  # supp le nom
+
+    if not text_widgets:
+        newTab()  # si plus d'onglet on en ouvre un nouveau
         return True
-    
-    notebook.forget(current_index)
-    text_widgets.pop(current_index)
-    filenames.pop(current_index)
 
-# def close_current_tab(tab_index=None):
-#     if tab_index is None:
-#         # recup position et le widget de texte
-#         current_index, current_text = get_current_tab()
-#     else:
-#         current_index = tab_index
-#         if current_index < 0 or current_index >= len(text_widgets):
-#             return False
-#         current_text = text_widgets[current_index]
+    # on parcours de l'onglet fermé à la fin
+    for index in range(current_index, len(text_widgets)):
+        update_tab_title(index)
 
-#     if current_text is None:
-#         return False
-
-#     # Vérifie si le texte a été modifié depuis la dernière sauvegarde
-#     if current_text.edit_modified():
-#         # pour voir quel onglet c'est on va dessus
-#         notebook.select(current_index)
-#         answer = messagebox.askyesnocancel(
-#             "Sauvegarder ?", f"Voulez-vous sauvegarder les modifications de l'onglet {notebook.tab(current_index, 'text')[:-2]} avant de quitter ?")
-#         if answer:  # Oui
-#             if not saveFile():
-#                 return False
-#         elif answer is None:
-#             return False
-#         # Non : on sauvegarde pas
-
-#     # on enleve le texte du dico si existe pas none
-#     percolator = syntax_percolators.pop(current_text, None)
-#     if percolator is not None:
-#         percolator.close()
-
-#     line_number_widgets.pop(current_text, None)  # supp enresitreme num ligne
-
-#     notebook.forget(current_index)  # retire de l'UI
-#     text_widgets.pop(current_index)  # supp de notre liste
-#     filenames.pop(current_index)  # supp le nom
-
-#     if not text_widgets:
-#         newTab()  # si plus d'onglet on en ouvre un nouveau ( peu etre juste quitetr le logitiel)
-#         return True
-
-#     # on parcours de l'onglet fermé à la fin
-#     for index in range(current_index, len(text_widgets)):
-#         update_tab_title(index)
-
-#     return True
+    return True
 
 
 def close_tab_middle_click(event):
@@ -1594,7 +1579,6 @@ editmenu = Menu(menubar, tearoff=0)
 editmenu.add_command(label="Search", command=open_search_window)
 editmenu.add_command(label="Replace", command=open_replace_window)
 editmenu.add_command(label="Macros", command=open_macros_window)
-editmenu.add_command(label="Close Tab X", command=close_current_tab)
 # editmenu.add_command(label="Undo", command=text.edit_undo)
 
 
