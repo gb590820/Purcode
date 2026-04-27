@@ -20,7 +20,7 @@ import keyword
 # limiter les curseurs trop grands sous Linux/X11.
 os.environ.setdefault("XCURSOR_SIZE", "24")
 
-version = "v0.2.2"
+version = "v0.3.0"
 
 
 def resource_path(relative_path):
