@@ -1,5 +1,9 @@
 # PurCode - Documentation projet
 
+Site du projet : [https://purcode.borrelly-betta.ts.net/](https://purcode.borrelly-betta.ts.net/)
+
+Depuis ce site, tu peux télécharger directement l'exécutable de PurCode.
+
 Télécharge `PurCode` executable linux : 
 [Purcode Last Verison](https://gitlab.info.uqam.ca/furman.michel/inm5151/-/jobs/artifacts/main/download?job=build)
 
@@ -171,6 +175,8 @@ pyinstaller PurCode.spec
 ## 9) CI/CD GitLab
 
 Le projet contient un pipeline GitLab dans `.gitlab-ci.yml` qui automatise la génération de l'exécutable.
+
+Le site du projet permet aussi de récupérer directement la dernière version de PurCode.
 
 Après chaque pipeline réussi :
 1. aller dans **Compilation** → **Pipelines** | ou encore **Compilation** → **Atéfacts** 
