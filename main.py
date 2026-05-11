@@ -13,8 +13,8 @@ import os
 import sys
 import tkinter as tk
 import webbrowser
-import keyboard
 import keyword
+import shutil
 
 
 # limiter les curseurs trop grands sous Linux/X11.
@@ -28,6 +28,20 @@ def resource_path(relative_path):
     base_path = getattr(sys, "_MEIPASS", os.path.abspath(
         "."))  # si PyInstaller alors le _MEIPASS : dossier temporaire sinon dossier acctuel
     return os.path.join(base_path, relative_path)
+
+
+def get_python_executable():
+    """Retourne l'interpreteur Python a utiliser pour lancer les scripts."""
+    if getattr(sys, "frozen", False):
+        for candidate in (
+            shutil.which("python3"),
+            shutil.which("python"),
+            getattr(sys, "_base_executable", None),
+        ):
+            if candidate:
+                return candidate
+        return sys.executable
+    return sys.executable
 
 
 with open(resource_path('Raccourcis.json'), 'r', encoding='utf-8') as f:
@@ -1227,20 +1241,19 @@ def run_code():
         filename = filenames[current_index]
 
     # Créer la commande pour exécuter le fichier Python
-
-    command = f'"{sys.executable}" "{filename}"'
+    python_executable = get_python_executable()
+    command_display = f'"{python_executable}" "{filename}"'
+    working_directory = working_directories.get(current_text, os.getcwd())
 
     # Ajouter la commande au terminal et l'exécuter
     terminal.config(state="normal")
 
     # Obtenir le prompt courant
-    prompt_text = f"$ {working_directories.get(current_text, os.getcwd())} "
-    if filename:
-        prompt_text = f"$ {filename} "
+    prompt_text = f"$ {working_directory} "
 
     # Insérer le prompt et la commande
     terminal.insert(END, prompt_text, "prompt")
-    terminal.insert(END, command, "output")
+    terminal.insert(END, command_display, "output")
     terminal.insert(END, "\n")
 
     # Récupérer les informations nécessaires
@@ -1256,9 +1269,8 @@ def run_code():
     def run_cmd():
         try:
             result = subprocess.run(
-                command,
-                shell=True,
-                cwd=working_directories.get(current_text, os.getcwd()),
+                [python_executable, filename],
+                cwd=working_directory,
                 capture_output=True,
                 text=True
             )
@@ -1501,8 +1513,27 @@ def open_macros_window():
 
 
 def macros(text):
-    get_current_tab()[1].focus_set()
-    keyboard.press_and_release(text)
+    _, current_text = get_current_tab()
+    if current_text is None:
+        return
+
+    current_text.focus_set()
+
+    try:
+        sel_start = current_text.index("sel.first")
+        sel_end = current_text.index("sel.last")
+    except TclError:
+        sel_start = current_text.index("insert")
+        sel_end = sel_start
+
+    if sel_start != sel_end:
+        current_text.delete(sel_start, sel_end)
+
+    current_text.insert(sel_start, text)
+    current_text.mark_set("insert", f"{sel_start}+{len(text)}c")
+    current_text.edit_separator()
+    update_line_numbers(current_text)
+    schedule_indent_guides(current_text)
 
 
 def set_macros(name, str):
